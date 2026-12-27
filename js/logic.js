@@ -186,25 +186,50 @@
       : value.instagram && !/^[A-Za-z0-9._]{1,30}$/.test(value.instagram) ? 'Enter the Instagram ID, for example jalsoevent.' : '';
     return { value, error };
   }
-  const contactLines = c => ['Contact: ' + c.name + ', ' + phoneList(c.phones).map(showPhone).join(', '), c.email && 'Email: ' + c.email, c.instagram && 'Instagram: ' + instagramLink(c.instagram)].filter(Boolean);
+  const contactLines = c => ['📞 Contact: ' + c.name + ', ' + phoneList(c.phones).map(showPhone).join(', '), c.email && '📧 Email: ' + c.email, c.instagram && '📸 Instagram: ' + instagramLink(c.instagram)].filter(Boolean);
   const contactText = c => ['*Jalso Event, Surat*', ''].concat(contactLines(c), '', c.menu ? '*Menu*\n' + c.menu : '*Our cartoons*\n' + cartoonList()).join('\n');
   // Without a number, WhatsApp asks who to send it to.
   const sendLink = (mobile, text) => 'https://wa.me/' + (mobile ? '91' + mobile : '') + '?text=' + encodeURIComponent(text);
 
-  // The message for the customer. The helper charge is left out because it is not in the total.
+  /* ---------- Messages to the customer ---------- */
+  // Three kinds: a confirmation, a thank you after completion, and a cancellation.
+  // The helper charge is left out of all of them because it is not in the total.
+  const messageKind = b => (b.cancelled ? 'cancelled' : b.completed ? 'thanks' : 'confirm');
+
   function whatsappText(b, contact) {
+    const c = contact || CONTACT, kind = messageKind(b);
     const rs = n => '₹' + n.toLocaleString('en-IN');
-    const s = startOf(b);
-    const left = remaining(b);
+    const s = startOf(b), left = remaining(b);
+    const date = eventDay(b).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const time = s.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }) + ' (' + periodOf(b)
+      + (afterMidnight(b) ? ', after midnight, ' + s.toLocaleDateString('en-IN', { day: 'numeric', month: 'long' }) : '') + ')';
+    const what = ['🎈 Event: ' + b.eventType, '📅 Date: ' + date, '⏰ Time: ' + time];
+
+    if (kind === 'thanks') {
+      const type = EVENT_TYPES.includes(b.eventType) ? b.eventType.toLowerCase() : b.eventType;
+      return [
+        '🎉 *THANK YOU, ' + b.name + '!* 🎉', '*Jalso Event, Surat*', '',
+        'Thank you so much for choosing us for your ' + type + ' on ' + date + '. It was a pleasure to be part of your celebration, and we hope you and your guests enjoyed every moment.', '',
+        '🧸 Cartoon: ' + costumeNames(b), '✅ Payment received in full: ' + rs(b.total), '',
+        '*Planning your next event?*', 'We would love to celebrate with you again. Save our details, and please share them with your family and friends.', ''
+      ].concat(contactLines(c), '', 'With warm thanks,', c.name + ' and the Jalso Event team 🙏').join('\n');
+    }
+    if (kind === 'cancelled') {
+      const got = paid(b);
+      return [
+        '❌ *BOOKING CANCELLED*', '*Jalso Event, Surat*', '',
+        'Hello ' + b.name + ', your booking below has been cancelled.', ''
+      ].concat(what, '🧸 Cartoon: ' + costumeNames(b), '',
+        got > 0 ? ['💰 Amount you paid: ' + rs(got), !b.refundAmount ? 'Refund: No refund' : b.refundMethod ? '*Refund paid: ' + rs(b.refundAmount) + '* (' + b.refundMethod + ')' : '*Refund to be paid to you: ' + rs(b.refundAmount) + '*', ''] : [],
+        'If this is a mistake, or you would like to book another date, please contact us.', '', contactLines(c), '', 'We hope to celebrate with you another time.').join('\n');
+    }
     return [
-      '*Jalso Event, Surat*', 'Hello ' + b.name + ', here are your booking details.', '',
-      'Event: ' + b.eventType, 'Date: ' + eventDay(b).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
-      'Time: ' + s.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }) + ' (' + periodOf(b) + (afterMidnight(b) ? ', after midnight, ' + s.toLocaleDateString('en-IN', { day: 'numeric', month: 'long' }) : '') + ')',
-      'Duration: ' + b.duration + (b.duration === 1 ? ' hour' : ' hours'), 'Cartoon: ' + costumeNames(b), 'Place: ' + addressText(b), '',
-      'Total amount: ' + rs(b.total), 'Advance paid: ' + rs(b.advance) + (b.advance ? ' (' + b.advanceMethod + ')' : ''),
+      '✅ *BOOKING CONFIRMED*', '*Jalso Event, Surat*', '',
+      'Hello ' + b.name + ', thank you for booking with us. This message confirms your booking.', ''
+    ].concat(what, '⏳ Duration: ' + b.duration + (b.duration === 1 ? ' hour' : ' hours'), '🧸 Cartoon: ' + costumeNames(b), '📍 Place: ' + addressText(b), '',
+      '💰 Total amount: ' + rs(b.total), 'Advance paid: ' + rs(b.advance) + (b.advance ? ' (' + b.advanceMethod + ')' : ''),
       left > 0 && b.remainingMethod ? 'Remaining paid: ' + rs(left) + ' (' + b.remainingMethod + ')' : '*Remaining amount: ' + rs(left) + '*', '',
-      'For any change, please contact us.'
-    ].concat(contactLines(contact || CONTACT), '', 'Thank you!').join('\n');
+      'Please check these details. For any change, contact us.', '', contactLines(c), '', 'We look forward to celebrating with you! 🎉').join('\n');
   }
   const whatsappLink = (b, contact) => sendLink(b.mobile, whatsappText(b, contact));
 
@@ -222,6 +247,6 @@
     return '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n');
   }
 
-  const api = { setCartoons, allCartoons, findCartoon, periodOf, EVENT_TYPES, METHODS, FILTERS, PERIODS, eventDay, afterMidnight, ADDRESS, addressText, dateKey, startOf, endOf, mobileProblem, CONTACT, phoneList, showPhone, instagramLink, cartoonList, checkContact, contactText, sendLink, whatsappText, whatsappLink, remaining, paid, due, status, select, costumeNames, cleanMobile, validate, fromBackup, toCSV };
+  const api = { setCartoons, allCartoons, findCartoon, periodOf, EVENT_TYPES, METHODS, FILTERS, PERIODS, eventDay, afterMidnight, ADDRESS, addressText, dateKey, startOf, endOf, mobileProblem, CONTACT, phoneList, showPhone, instagramLink, cartoonList, checkContact, contactText, sendLink, messageKind, whatsappText, whatsappLink, remaining, paid, due, status, select, costumeNames, cleanMobile, validate, fromBackup, toCSV };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Jalso = api;
 })(this);

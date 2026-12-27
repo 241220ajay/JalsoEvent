@@ -68,7 +68,7 @@ test('a time after midnight belongs to the night of the event date', () => {
   assert.equal(J.status(b, now), 'upcoming');
   assert.equal(J.select([b], 'today', now).length, 1);
   assert.equal(J.select([b], 'today', new Date('2026-12-28T00:30:00')).length, 1);
-  assert.match(J.whatsappText(b), /Date: Sunday,? 27 December 2026\nTime: 1:00 am \(Night, after midnight, 28 December\)/);
+  assert.match(J.whatsappText(b), /Date: Sunday,? 27 December 2026\n⏰ Time: 1:00 am \(Night, after midnight, 28 December\)/);
 });
 test('contact details are cleaned, checked and sent', () => {
   const raw = { name: ' Hardik Vora ', phones: '+91 83471 31966, 9876543210', email: '', menu: '', instagram: 'https://www.instagram.com/jalsoevent?fqnt=abc%3D%3D' };
@@ -95,6 +95,17 @@ test('cartoons can be added, renamed and hidden', () => {
   const menu = J.contactText(J.CONTACT);
   assert.ok(menu.includes('Yellow duck') && !menu.includes('Gorilla,'));
   J.setCartoons([]);
+});
+test('confirmation, thank you and cancellation are different messages', () => {
+  const confirm = J.whatsappText(make()), done = make({ completed: true, remainingMethod: 'Cash' }), thanks = J.whatsappText(done);
+  assert.ok(confirm.includes('BOOKING CONFIRMED') && confirm.includes('Remaining amount: ₹3,000'));
+  assert.ok(thanks.includes('THANK YOU, Test Customer') && thanks.includes('your birthday on') && thanks.includes('received in full: ₹5,000') && thanks.includes('83471 31966') && !thanks.includes('CONFIRMED'));
+  const off = o => J.whatsappText(make({ cancelled: true, ...o }));
+  assert.ok(off({}).includes('BOOKING CANCELLED') && off({}).includes('No refund'));
+  assert.ok(off({ refundAmount: 1500 }).includes('Refund to be paid to you: ₹1,500'));
+  assert.ok(off({ refundAmount: 1500, refundMethod: 'UPI' }).includes('Refund paid: ₹1,500* (UPI)'));
+  assert.ok(!off({ advance: 0, advanceMethod: '' }).includes('Refund'));
+  for (const t of [confirm, thanks, off({})]) assert.ok(!/undefined|null|false/.test(t) && t.includes('instagram.com/jalsoevent'));
 });
 test('address parts', () => {
   for (const k of ['building', 'area', 'nearby', 'city']) assert.ok(J.validate(make({ [k]: '' }))[k], k);

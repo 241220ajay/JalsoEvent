@@ -55,10 +55,21 @@
       const d = $('ask');
       let answer = null;
       $('askTitle').textContent = title; $('askText').textContent = text;
-      $('askBtns').replaceChildren(...choices.map(c => el('button', { type: 'button', className: 'btn ' + (c.style || 'plain'), textContent: c.label, onclick: () => { answer = c.value; d.close(); } })));
+      $('askBtns').replaceChildren(...choices.map(c => c.href ? el('a', { className: 'btn ' + c.style, href: c.href, target: '_blank', rel: 'noopener noreferrer', onclick: () => { answer = c.value; setTimeout(() => d.close()); } }, c.label) : el('button', { type: 'button', className: 'btn ' + (c.style || 'plain'), textContent: c.label, onclick: () => { answer = c.value; d.close(); } })));
       d.onclose = () => resolve(answer);
       d.showModal();
     });
+  }
+
+  // Offers the customer message that fits what just happened. WhatsApp opens with it written; the user presses send.
+  const MESSAGES = {
+    confirm: { button: 'Send confirmation', title: 'Booking saved', text: 'Send the confirmation to ' },
+    thanks: { button: 'Send thank you', title: 'Order completed', text: 'Send a thank you message to ' },
+    cancelled: { button: 'Send cancellation', title: 'Booking cancelled', text: 'Send the cancellation to ' }
+  };
+  function offerMessage(b) {
+    const m = MESSAGES[J.messageKind(b)];
+    ask(m.title, m.text + b.name + ' on WhatsApp?', [{ label: m.button, value: true, style: 'wa', href: J.whatsappLink(b, contact) }, { label: 'Not now', value: null }]);
   }
 
   /* ---------- List ---------- */
@@ -98,7 +109,7 @@
         !b.cancelled && !b.completed && b.eventDate <= J.dateKey(now) && act('Complete order', () => complete(b), 'red'),
         b.cancelled && b.refundAmount > 0 && !b.refundMethod && act('Give refund ' + rupees(b.refundAmount), () => giveRefund(b), 'red'),
         owed > 0 && act('Receive ' + rupees(owed), () => receive(b), b.completed ? 'red' : 'gold'),
-        !b.cancelled && el('a', { className: 'btn wa', href: J.whatsappLink(b, contact), target: '_blank', rel: 'noopener noreferrer' }, 'Share on WhatsApp'),
+        el('a', { className: 'btn wa', href: J.whatsappLink(b, contact), target: '_blank', rel: 'noopener noreferrer' }, MESSAGES[J.messageKind(b)].button),
         act('Edit', () => openForm(b)),
         b.completed && act('Undo complete', () => patch(b.id, { completed: false }, 'Order is open again')),
         b.cancelled ? act('Undo cancel', () => undoCancel(b)) : !b.completed && act('Cancel booking', () => cancel(b)),
@@ -232,8 +243,9 @@
     if (asked && !method) return bad('Choose how it was paid.');
     payBusy = true; $('payOk').disabled = true;
     try {
-      await paySave({ amount, method: asked && method !== 'later' ? method : '', files: $('payFilesWrap').hidden ? [] : P.files.files });
-      $('pay').close(); notice(''); toast(o.done);
+      const result = await paySave({ amount, method: asked && method !== 'later' ? method : '', files: $('payFilesWrap').hidden ? [] : P.files.files });
+      $('pay').close(); notice('');
+      if (o.offer) offerMessage(result); else toast(o.done);
     } catch (err) { bad(err.friendly ? err.message : 'Not saved. Try again.'); }
     finally { payBusy = false; $('payOk').disabled = false; }
   });
@@ -245,6 +257,7 @@
     const now = bookings.find(x => x.id === b.id) || b;
     if (added.length) changes.files = (now.files || []).concat(added);
     await store.updateBooking(b.id, changes);
+    return Object.assign({}, now, changes);
   }
 
   function receive(b) {
@@ -255,20 +268,23 @@
     const owed = J.due(b);
     if (!owed) {
       const parts = [b.advance > 0 && 'advance ' + rupees(b.advance) + ' by ' + b.advanceMethod, J.remaining(b) > 0 && 'remaining ' + rupees(J.remaining(b)) + ' by ' + b.remainingMethod].filter(Boolean);
-      openPay({ title: 'Complete this order?', text: b.name + ' has paid in full: ' + parts.join(', ') + '.', ok: 'Complete order', done: 'Order completed', legend: '', paidAlready: true,
+      openPay({ title: 'Complete this order?', text: b.name + ' has paid in full: ' + parts.join(', ') + '.', ok: 'Complete order', done: 'Order completed', legend: '', paidAlready: true, offer: true,
         save: a => savePayment(b, { completed: true }, a.files, 'remaining') });
       return;
     }
-    openPay({ title: 'Complete this order?', text: b.name + ' has ' + rupees(owed) + ' remaining. Add the payment details to complete the order.', ok: 'Complete order', done: 'Order completed', legend: 'How was the remaining ' + rupees(owed) + ' paid?',
+    openPay({ title: 'Complete this order?', text: b.name + ' has ' + rupees(owed) + ' remaining. Add the payment details to complete the order.', ok: 'Complete order', done: 'Order completed', offer: true, legend: 'How was the remaining ' + rupees(owed) + ' paid?',
       save: a => savePayment(b, { completed: true, remainingMethod: a.method }, a.files, 'remaining') });
   }
   async function cancel(b) {
     const text = b.name + ', ' + day(J.eventDay(b), { day: 'numeric', month: 'long' }) + '. You can undo this from the Cancelled list.';
     if (!J.paid(b)) {
-      if (await ask('Cancel this booking?', text + ' Nothing was paid.', [{ label: 'Cancel booking', value: true, style: 'red' }, { label: 'Keep booking', value: null }])) patch(b.id, { cancelled: true, refundAmount: 0, refundMethod: '' }, 'Booking cancelled');
+      if (await ask('Cancel this booking?', text + ' Nothing was paid.', [{ label: 'Cancel booking', value: true, style: 'red' }, { label: 'Keep booking', value: null }])) {
+        const changes = { cancelled: true, refundAmount: 0, refundMethod: '' };
+        if (await patch(b.id, changes)) offerMessage(Object.assign({}, b, changes));
+      }
       return;
     }
-    openPay({ title: 'Cancel this booking?', text, ok: 'Cancel booking', done: 'Booking cancelled', advance: J.paid(b), what: b.remainingMethod && J.remaining(b) > 0 ? 'payment' : 'advance', legend: 'How was the refund paid?', later: 'Not given yet',
+    openPay({ title: 'Cancel this booking?', text, ok: 'Cancel booking', done: 'Booking cancelled', offer: true, advance: J.paid(b), what: b.remainingMethod && J.remaining(b) > 0 ? 'payment' : 'advance', legend: 'How was the refund paid?', later: 'Not given yet',
       save: a => savePayment(b, { cancelled: true, refundAmount: a.amount, refundMethod: a.method }, a.files, 'refund') });
   }
   function giveRefund(b) {
@@ -456,7 +472,7 @@
       filter = ['today', 'upcoming', 'over', 'cancelled', 'done'].find(x => J.select([saved], x, now).length) || 'all';
       render();
     }
-    toast('Booking saved');
+    if (old) toast('Booking saved'); else offerMessage(saved);
   });
   $('newBtn').onclick = () => openForm();
   $('closeForm').onclick = closeForm;

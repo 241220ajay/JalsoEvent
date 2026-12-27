@@ -12,7 +12,7 @@ Booking log for Jalso Event, Surat. It is a plain website with no build step: op
 - Event time is chosen as Morning, Evening or Night, then the hour. A time after midnight belongs to the night of the event date.
 - Shows the business contact details and sends them on WhatsApp. An admin edits them on the site. The Instagram link is also in every booking message.
 - Filters by event date or booking date.
-- Opens WhatsApp with the booking details ready to send to the customer.
+- Opens WhatsApp with a message ready to send: a confirmation, a thank you after completion, or a cancellation with the refund.
 - Opens on today's events.
 
 | Filter | Shows |
