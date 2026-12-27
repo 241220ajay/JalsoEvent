@@ -1,53 +1,29 @@
 (function () {
   'use strict';
   const J = window.Jalso;
-  const KEY = 'jalso-event-bookings';
   const $ = id => document.getElementById(id);
   const form = $('form');
   const f = form.elements;
   const ADD = '__add__';
 
+  const store = window.JalsoStore;
+  let me = null;
+  let users = [];
+  let stops = [];
   let bookings = [];
   let filter = 'today';
   let editing = null;
   let savedForm = '';
 
-  /* ---------- Saving ---------- */
   function notice(text) { $('storageNotice').textContent = text; $('storageNotice').hidden = !text; }
+  const isAdmin = () => me && me.role === 'admin';
 
-  function load() {
-    let raw = null;
-    try {
-      raw = localStorage.getItem(KEY);
-      const data = raw ? JSON.parse(raw) : [];
-      if (!Array.isArray(data)) throw new Error('not a list');
-      bookings = data;
-    } catch (e) {
-      bookings = [];
-      if (raw) {
-        try { localStorage.setItem(KEY + '-damaged-' + Date.now(), raw); } catch (_) { /* nothing more to do */ }
-        notice('Saved bookings could not be read. Use Restore backup to bring them back.');
-      } else notice('This browser is blocking storage, so bookings will not be saved. Turn off private browsing or use another browser.');
-    }
+  // Runs a change; shows the message when it works, or the reason when it does not.
+  async function run(change, done) {
+    try { await change(); notice(''); if (done) toast(done); return true; }
+    catch (e) { notice(e.friendly ? e.message : 'Something went wrong. Reload the page and try again.'); window.scrollTo(0, 0); return false; }
   }
-
-  // Applies a change to the newest saved list, so a second open tab is never overwritten.
-  function commit(change) {
-    try {
-      const raw = localStorage.getItem(KEY);
-      const latest = raw ? JSON.parse(raw) : [];
-      const next = change(Array.isArray(latest) ? latest : []);
-      localStorage.setItem(KEY, JSON.stringify(next));
-      bookings = next;
-      render();
-      return true;
-    } catch (e) {
-      notice('The change was not saved because this browser could not store it. Download a backup, then try again.');
-      window.scrollTo(0, 0);
-      return false;
-    }
-  }
-  const patch = (id, changes) => commit(list => list.map(b => (b.id === id ? Object.assign({}, b, changes) : b)));
+  const patch = (id, changes, done) => run(() => store.updateBooking(id, changes), done);
 
   /* ---------- Helpers ---------- */
   function el(tag, props, ...kids) {
@@ -104,7 +80,7 @@
           el('a', { href: 'tel:+91' + b.mobile }, phone(b.mobile)),
           b.otherMobile && el('a', { href: 'tel:+91' + b.otherMobile }, phone(b.otherMobile)),
           el('a', { href: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(b.place), target: '_blank', rel: 'noopener noreferrer' }, 'Open map')),
-        el('p', { className: 'muted' }, 'Booked on ' + day(new Date(b.bookingDate + 'T00:00:00'), { day: 'numeric', month: 'short', year: 'numeric' }))),
+        el('p', { className: 'muted' }, 'Booked on ' + day(new Date(b.bookingDate + 'T00:00:00'), { day: 'numeric', month: 'short', year: 'numeric' }) + (b.addedBy ? ' by ' + b.addedBy : ''))),
       el('div', { className: 'money' }, el('dl', {},
         el('dt', {}, 'Total'), el('dd', {}, rupees(b.total)),
         b.helper && [el('dt', {}, 'Helper'), el('dd', {}, rupees(b.helperCharge))],
@@ -113,11 +89,12 @@
       el('div', { className: 'acts' },
         owed > 0 && act('Receive ' + rupees(owed), () => receive(b), 'red'),
         act('Edit', () => openForm(b)),
-        b.cancelled ? act('Undo cancel', () => patch(b.id, { cancelled: false }) && toast('Booking is active again')) : act('Cancel booking', () => cancel(b)),
-        b.cancelled && act('Delete', () => remove(b))));
+        b.cancelled ? act('Undo cancel', () => patch(b.id, { cancelled: false }, 'Booking is active again')) : act('Cancel booking', () => cancel(b)),
+        b.cancelled && isAdmin() && act('Delete', () => remove(b))));
   }
 
   function render() {
+    if (!me) return;
     const now = new Date();
     const today = J.select(bookings, 'today', now);
     const sum = list => list.reduce((t, b) => t + J.due(b), 0);
@@ -152,16 +129,16 @@
 
   async function receive(b) {
     const m = await ask('Receive ' + rupees(J.due(b)), 'How did ' + b.name + ' pay the remaining amount?', J.METHODS.map(x => ({ label: x, value: x, style: 'gold' })).concat({ label: 'Not yet', value: null }));
-    if (m && patch(b.id, { remainingMethod: m })) toast('Payment received by ' + m);
+    if (m) patch(b.id, { remainingMethod: m }, 'Payment received by ' + m);
   }
   async function cancel(b) {
     const ok = await ask('Cancel this booking?', b.name + ', ' + day(J.startOf(b), { day: 'numeric', month: 'long' }) + '.' + (b.advance ? ' An advance of ' + rupees(b.advance) + ' was paid.' : '') + ' You can undo this from the Cancelled list.',
       [{ label: 'Cancel booking', value: true, style: 'red' }, { label: 'Keep booking', value: null }]);
-    if (ok && patch(b.id, { cancelled: true })) toast('Booking cancelled');
+    if (ok) patch(b.id, { cancelled: true }, 'Booking cancelled');
   }
   async function remove(b) {
     const ok = await ask('Delete this booking for good?', 'The record for ' + b.name + ' will be removed. This cannot be undone.', [{ label: 'Delete', value: true, style: 'red' }, { label: 'Keep it', value: null }]);
-    if (ok && commit(list => list.filter(x => x.id !== b.id))) toast('Booking deleted');
+    if (ok) run(() => store.deleteBooking(b.id), 'Booking deleted');
   }
 
   /* ---------- Form ---------- */
@@ -239,18 +216,22 @@
   }
 
   form.addEventListener('input', sync);
-  form.addEventListener('submit', e => {
+  form.addEventListener('submit', async e => {
     e.preventDefault();
     const b = read(), errors = J.validate(b);
     showErrors(errors);
     if (Object.keys(errors).length) return;
-    const id = editing || Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
-    const ok = commit(list => (editing && list.some(x => x.id === id)
-      ? list.map(x => (x.id === id ? Object.assign({}, x, b) : x))
-      : list.concat(Object.assign({ id, cancelled: false }, b))));
-    if (!ok) { $('formError').textContent = 'Not saved. This browser could not store the booking.'; return; }
+    const btn = form.querySelector('[type=submit]');
+    btn.disabled = true; $('formError').textContent = 'Saving';
+    let saved;
+    try {
+      if (editing) { await store.updateBooking(editing, b); saved = Object.assign({}, bookings.find(x => x.id === editing), b); }
+      else { saved = Object.assign({ id: store.newId(), cancelled: false, addedBy: me.name }, b); await store.addBooking(saved); }
+    } catch (err) { $('formError').textContent = err.friendly ? err.message : 'Not saved. Try again.'; return; }
+    finally { btn.disabled = false; }
+    $('formError').textContent = '';
     $('formDialog').close();
-    const now = new Date(), saved = bookings.find(x => x.id === id);
+    const now = new Date();
     if (!J.select([saved], filter, now, $('search').value).length) {
       $('search').value = '';
       filter = ['today', 'upcoming', 'cancelled', 'event-done'].find(x => J.select([saved], x, now).length) || 'all';
@@ -284,12 +265,83 @@
     if (!good.length) { await ask('Nothing to restore', 'This backup has no usable bookings.', [{ label: 'OK', value: null, style: 'gold' }]); return; }
     const ok = await ask('Restore ' + plural(good.length, 'booking') + '?', 'Bookings already here are kept. If the same booking is in both, the backup version replaces it.' + (skipped ? ' ' + plural(skipped, 'damaged booking') + ' will be skipped.' : ''),
       [{ label: 'Restore', value: true, style: 'red' }, { label: 'Not now', value: null }]);
-    if (ok && commit(cur => { const m = new Map(cur.map(b => [b.id, b])); good.forEach(b => m.set(b.id, b)); return [...m.values()]; })) { notice(''); toast('Backup restored'); }
+    if (ok) run(() => store.restore(good), 'Backup restored');
   };
 
+  /* ---------- Sign in ---------- */
+  const login = $('login'), L = login.elements;
+  function showLogin(message) {
+    const first = store.needsAdmin();
+    login.reset();
+    $('loginTitle').textContent = first ? 'Create the admin account' : 'Sign in';
+    $('loginHelp').textContent = first ? 'The admin can log bookings and add other users.' : 'For Jalso Event staff only.';
+    $('loginNameWrap').hidden = !first;
+    L.password.autocomplete = first ? 'new-password' : 'current-password';
+    $('loginBtn').textContent = first ? 'Create admin account' : 'Sign in';
+    $('forgotBtn').hidden = store.mode === 'test';
+    $('loginError').textContent = message || '';
+    $('loginInfo').textContent = '';
+  }
+  login.addEventListener('submit', async e => {
+    e.preventDefault();
+    $('loginError').textContent = ''; $('loginInfo').textContent = ''; $('loginBtn').disabled = true;
+    try {
+      if (store.needsAdmin()) await store.createAdmin({ name: L.name.value.trim(), email: L.email.value, password: L.password.value });
+      else await store.signIn(L.email.value, L.password.value);
+    } catch (err) { $('loginError').textContent = err.friendly ? err.message : 'Could not sign in. Try again.'; }
+    finally { $('loginBtn').disabled = false; }
+  });
+  $('forgotBtn').onclick = async () => {
+    $('loginError').textContent = ''; $('loginInfo').textContent = '';
+    if (!L.email.value.trim()) { $('loginError').textContent = 'Enter your email first.'; L.email.focus(); return; }
+    try { await store.resetPassword(L.email.value); $('loginInfo').textContent = 'If this email has an account, a reset link is on its way. Check spam too.'; }
+    catch (err) { $('loginError').textContent = err.message; }
+  };
+  $('signOutBtn').onclick = () => run(() => store.signOut());
+
+  function onSession(user, message) {
+    stops.forEach(stop => stop()); stops = [];
+    me = user;
+    bookings = []; users = [];
+    document.querySelectorAll('dialog[open]').forEach(d => d.close());
+    $('loading').hidden = true;
+    $('app').hidden = !me; $('loginPage').hidden = !!me;
+    if (!me) { $('list').replaceChildren(); $('userList').replaceChildren(); showLogin(message); return; }
+    login.reset();
+    filter = 'today'; $('search').value = '';
+    $('who').textContent = me.name + (isAdmin() ? ', admin' : '');
+    $('usersBtn').hidden = !isAdmin(); $('dataTools').hidden = !isAdmin();
+    const problem = e => { if (me) notice(e.message); };
+    notice('');
+    stops.push(store.watchBookings(list => { bookings = list; render(); }, problem));
+    if (isAdmin()) stops.push(store.watchUsers(list => { users = list; renderUsers(); }, problem));
+  }
+
+  /* ---------- Users ---------- */
+  const userForm = $('userForm'), U = userForm.elements;
+  function renderUsers() {
+    $('userList').replaceChildren(...users.slice().sort((a, b) => a.name.localeCompare(b.name)).map(u => el('li', { className: u.active ? '' : 'off' },
+      el('div', {}, el('strong', {}, u.name), el('span', {}, u.email), el('span', { className: 'muted' }, !u.active ? 'No access' : u.role === 'admin' ? 'Admin' : 'Staff')),
+      u.id === me.id ? el('span', { className: 'muted' }, 'You') : el('button', { type: 'button', className: 'btn plain', onclick: () => toggleUser(u) }, u.active ? 'Remove access' : 'Give access'))));
+  }
+  async function toggleUser(u) {
+    if (u.active && !(await ask('Remove access for ' + u.name + '?', 'They will not be able to sign in or see bookings. Bookings they added stay.', [{ label: 'Remove access', value: true, style: 'red' }, { label: 'Keep access', value: null }]))) return;
+    try { await store.setUserActive(u.id, !u.active); toast(u.active ? 'Access removed' : 'Access given'); } catch (e) { $('userError').textContent = e.message; }
+  }
+  $('usersBtn').onclick = () => { userForm.reset(); $('userError').textContent = ''; $('usersDialog').showModal(); };
+  $('closeUsers').onclick = () => $('usersDialog').close();
+  userForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = userForm.querySelector('[type=submit]'), name = U.name.value.trim();
+    $('userError').textContent = ''; btn.disabled = true;
+    try { await store.addUser({ name, email: U.email.value, password: U.password.value, role: U.role.value }); userForm.reset(); toast(name + ' can now sign in'); }
+    catch (err) { $('userError').textContent = err.friendly ? err.message : 'The user was not added. Try again.'; }
+    finally { btn.disabled = false; }
+  });
+
   /* ---------- Start ---------- */
-  load(); render();
-  window.addEventListener('storage', e => { if (e.key === KEY) { load(); render(); } });
+  $('testBar').hidden = store.mode !== 'test';
+  store.start(onSession).catch(e => { $('loading').textContent = e.friendly ? e.message : 'The site could not start. Reload the page.'; });
   // Keep "today" and event status correct while the page stays open.
   setInterval(() => { if (!document.querySelector('dialog[open]')) render(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });

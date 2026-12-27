@@ -114,12 +114,35 @@ legend{font:700 1.3rem/1.2 Baloo,sans-serif;padding:0;margin-bottom:10px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--black);color:var(--cream);border-radius:99px;padding:10px 22px;opacity:0;pointer-events:none;transition:.2s}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
+.testbar{background:var(--gold);padding:8px 20px;text-align:center;font-weight:600}
+.loading{padding:80px 20px;text-align:center;color:var(--muted)}
+.login-page{padding:40px 20px 60px;min-height:80vh}
+.login-page img{display:block;width:200px;height:200px;margin:0 auto 24px}
+#login{max-width:380px;margin-inline:auto;display:grid;gap:14px}
+#login h1{font-size:1.9rem}
+#login label{font-weight:600}
+#login input{margin-top:4px;font-weight:400}
+#login p:empty,#userError:empty{display:none}
+.btn:disabled{opacity:.6;cursor:default}
+.top-acts{display:grid;justify-items:end;gap:8px}
+.account{display:flex;align-items:center;gap:4px 14px;color:var(--cream)}
+.account button{border:0;background:none;color:var(--gold);text-decoration:underline;text-underline-offset:3px;padding:6px 0;cursor:pointer}
+.users ul{list-style:none;margin:0 0 28px;padding:0}
+.users li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.users li div{min-width:0;overflow-wrap:anywhere}
+.users li div>*{display:block;line-height:1.35}
+.users li.off strong{color:var(--muted)}
+.users h3{font-size:1.3rem;margin-bottom:10px}
+.users form .btn{margin-top:16px}
+.users .err{margin-top:12px}
+
 @media (max-width:760px){
   .wrap{padding-inline:16px}
   .top-in{flex-wrap:wrap;gap:4px 14px;padding-bottom:16px}
   .logo{width:92px;height:92px;margin:12px 0 0}
   .top h1{font-size:1.45rem}
-  .top .btn{width:100%;margin-top:8px}
+  .top-acts{width:100%;justify-items:stretch;margin-top:8px}
+  .account span{margin-right:auto}
   main{padding-top:16px}
   .filters{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding:4px 16px}
   .tools{flex-wrap:wrap;gap:8px}
@@ -131,6 +154,7 @@ legend{font:700 1.3rem/1.2 Baloo,sans-serif;padding:0;margin-bottom:10px}
   .pics img+img{margin:-44px 0 0}
   .money,.acts{grid-column:1/-1}
   .sheet{height:100dvh;border-radius:0}
+  .users .grid{grid-template-columns:1fr}
   .sheet-head,.sheet-foot,.sheet-body{padding-inline:16px}
   .costumes{grid-template-columns:repeat(4,1fr)}
 }

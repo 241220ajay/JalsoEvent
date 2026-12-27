@@ -99,7 +99,7 @@
       name: s(r.name), mobile: s(r.mobile), otherMobile: s(r.otherMobile), total: r.total,
       helper: r.helper === true, helperCharge: r.helper === true ? r.helperCharge : 0, advance: r.advance,
       advanceMethod: s(r.advanceMethod), remainingMethod: METHODS.includes(r.remainingMethod) ? r.remainingMethod : '',
-      cancelled: r.cancelled === true
+      cancelled: r.cancelled === true, addedBy: s(r.addedBy)
     };
     return Object.keys(validate(b)).length ? null : b;
   }
@@ -107,9 +107,9 @@
   function toCSV(list, now) {
     const label = { upcoming: 'Upcoming', live: 'Happening now', 'event-done': 'Event completed', 'order-done': 'Order completed', cancelled: 'Cancelled' };
     const rows = [['Booking date', 'Event date', 'Event time', 'Duration (hours)', 'Event type', 'Cartoon', 'Address', 'Customer', 'Mobile', 'Other mobile',
-      'Total amount', 'Helper', 'Helper charge', 'Advance', 'Advance paid by', 'Remaining', 'Remaining paid by', 'Still to collect', 'Status']];
+      'Total amount', 'Helper', 'Helper charge', 'Advance', 'Advance paid by', 'Remaining', 'Remaining paid by', 'Still to collect', 'Status', 'Added by']];
     list.forEach(b => rows.push([b.bookingDate, b.eventDate, b.eventTime, b.duration, b.eventType, costumeNames(b), b.place, b.name, b.mobile, b.otherMobile,
-      b.total, b.helper ? 'Yes' : 'No', b.helper ? b.helperCharge : 0, b.advance, b.advanceMethod, remaining(b), b.remainingMethod, due(b), label[status(b, now)]]));
+      b.total, b.helper ? 'Yes' : 'No', b.helper ? b.helperCharge : 0, b.advance, b.advanceMethod, remaining(b), b.remainingMethod, due(b), label[status(b, now)], b.addedBy || '']));
     const cell = v => {
       let t = String(v);
       if (typeof v === 'string' && /^[=+\-@\t\r]/.test(t)) t = "'" + t; // stop Excel running text as a formula

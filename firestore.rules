@@ -1,0 +1,38 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    // In the Firebase console, replace this with the owner's email in small letters.
+    // Create that login in Authentication BEFORE publishing these rules.
+    function ownerEmail() { return 'OWNER-EMAIL-HERE'; }
+
+    function myPath() { return /databases/$(db)/documents/users/$(request.auth.uid); }
+    function isActive() { return request.auth != null && exists(myPath()) && get(myPath()).data.active == true; }
+    function isAdmin() { return isActive() && get(myPath()).data.role == 'admin'; }
+
+    function goodUser(u) {
+      return u.keys().hasOnly(['name', 'email', 'role', 'active']) && u.keys().hasAll(['name', 'email', 'role', 'active'])
+        && u.name is string && u.email is string && u.role in ['admin', 'staff'] && u.active is bool;
+    }
+    function goodBooking(b, id) {
+      return b.id == id && b.name is string && b.mobile is string && b.eventDate is string && b.eventTime is string
+        && b.duration is number && b.total is number && b.advance is number && b.helperCharge is number
+        && b.costumes is list && b.cancelled is bool;
+    }
+
+    match /users/{uid} {
+      allow get: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if goodUser(request.resource.data) && (isAdmin()
+        || (request.auth != null && request.auth.uid == uid && request.auth.token.email == ownerEmail()));
+      // An admin cannot change their own record, so there is always one working admin.
+      allow update: if isAdmin() && request.auth.uid != uid && goodUser(request.resource.data);
+    }
+
+    match /bookings/{id} {
+      allow read: if isActive();
+      allow create, update: if isActive() && goodBooking(request.resource.data, id);
+      allow delete: if isAdmin();
+    }
+  }
+}

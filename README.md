@@ -17,17 +17,37 @@ Booking log for Jalso Event, Surat. It is a plain website with no build step: op
 | Completed orders | Events that are over and fully paid |
 | Cancelled | Cancelled bookings, which can be brought back or deleted |
 
-## Where bookings are saved
+## Logins
 
-Bookings stay in the browser on the device where they were entered. They are not shared between devices and are never sent to GitHub. Clearing browser data deletes them, so use **Download backup** regularly. **Restore backup** loads the file on the same or another device.
+- **Admin:** logs bookings, adds users, removes access, downloads and restores backups, deletes cancelled bookings.
+- **Staff:** logs, edits and cancels bookings, and records payments.
+
+Everyone signed in sees the same list. Customers have no access.
+
+## Test mode and live mode
+
+`js/config.js` decides which one runs.
+
+- **Test mode** (`null`, the current setting): logins and bookings stay in one browser. It is for trying the site, not for real customer details.
+- **Live mode:** logins and bookings are in one shared Firebase database, and `firestore.rules` controls who can read them.
+
+### Go live
+
+1. At https://console.firebase.google.com create a project on the free Spark plan.
+2. **Authentication:** turn on Email/Password. Under Users, add the owner's email and a strong password.
+3. **Firestore Database:** create it in production mode, in a Mumbai (asia-south1) location.
+4. **Firestore Rules:** paste `firestore.rules`, replace `OWNER-EMAIL-HERE` with the owner's email in small letters, and publish. Do not commit the email here.
+5. **Project settings:** add a web app and copy its `firebaseConfig` into `js/config.js`.
+6. Sign in on the site with the owner's email. That account becomes the admin and can add everyone else.
 
 Never commit a backup or Excel file to this repository: they hold customers' names, numbers and addresses.
 
 ## Put it online
 
-In the repository, open **Settings → Pages**, choose **Deploy from a branch**, then `main` and `/ (root)`.
+The repository owner opens **Settings → Pages**, chooses **Deploy from a branch**, picks the branch and `/ (root)`, then saves.
 
 ## Change it
 
 - Add a cartoon: put a 360 × 450 `.webp` photo in `images/` and add a line to `COSTUMES` in `js/logic.js`. The `id` must match the file name.
 - Run the tests: `node --test`
+- `js/vendor/firebase.js` is the official `firebase` npm package, version 13.5.1, bundled into one file.

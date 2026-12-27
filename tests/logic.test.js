@@ -7,7 +7,7 @@ const now = new Date('2026-12-27T13:00:00');
 const make = o => Object.assign({
   id: 'a', bookingDate: '2026-12-20', eventDate: '2026-12-27', eventTime: '18:00', duration: 2, eventType: 'Birthday', place: 'Adajan, Surat',
   costumes: ['panda'], name: 'Test Customer', mobile: '9876543210', otherMobile: '', total: 5000, helper: false, helperCharge: 0,
-  advance: 2000, advanceMethod: 'UPI', remainingMethod: '', cancelled: false
+  advance: 2000, advanceMethod: 'UPI', remainingMethod: '', cancelled: false, addedBy: 'Admin'
 }, o);
 const ids = (list, f) => J.select(list, f, now).map(b => b.id);
 
