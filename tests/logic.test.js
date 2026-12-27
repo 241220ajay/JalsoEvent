@@ -11,10 +11,9 @@ const make = o => Object.assign({
 }, o);
 const ids = (list, f) => J.select(list, f, now).map(b => b.id);
 
-test('remaining is total minus advance, plus helper charge when there is a helper', () => {
+test('remaining is total minus advance, and never includes the helper charge', () => {
   assert.equal(J.remaining(make()), 3000);
-  assert.equal(J.remaining(make({ helper: true, helperCharge: 500 })), 3500);
-  assert.equal(J.remaining(make({ helper: false, helperCharge: 500 })), 3000);
+  assert.equal(J.remaining(make({ helper: true, helperCharge: 500 })), 3000);
 });
 test('nothing is due once received or cancelled', () => {
   assert.equal(J.due(make({ remainingMethod: 'Cash' })), 0);
@@ -42,6 +41,20 @@ test('search matches customer, phone and cartoon', () => {
   assert.equal(J.select([make()], 'all', now, 'test panda').length, 1);
   assert.equal(J.select([make()], 'all', now, 'gorilla').length, 0);
 });
+test('date range works on event date or booking date, including both ends', () => {
+  const list = [make({ id: 'a' }), make({ id: 'b', eventDate: '2026-12-30' }), make({ id: 'c', eventDate: '2027-01-05', bookingDate: '2026-12-26' })];
+  const get = r => J.select(list, 'all', now, '', r).map(b => b.id).sort().join('');
+  assert.equal(get({ by: 'eventDate', from: '2026-12-27', to: '2026-12-30' }), 'ab');
+  assert.equal(get({ by: 'eventDate', from: '2026-12-28', to: '' }), 'bc');
+  assert.equal(get({ by: 'bookingDate', from: '', to: '2026-12-20' }), 'ab');
+});
+test('WhatsApp message goes to the customer and leaves out the helper charge', () => {
+  const b = make({ helper: true, helperCharge: 777, place: 'A & B, #5' });
+  const url = new URL(J.whatsappLink(b)), text = url.searchParams.get('text');
+  assert.equal(url.pathname, '/919876543210');
+  assert.ok(text.includes('Remaining amount: ₹3,000') && text.includes('Place: A & B, #5') && !text.includes('777'));
+  assert.ok(J.whatsappText(make({ remainingMethod: 'Cash' })).includes('Remaining paid: ₹3,000 (Cash)'));
+});
 test('mobile numbers are cleaned', () => {
   for (const v of ['+91 98765-43210', '098765 43210', '9876543210']) assert.equal(J.cleanMobile(v), '9876543210');
 });
@@ -49,7 +62,7 @@ test('validation', () => {
   assert.deepEqual(J.validate(make()), {});
   assert.ok(J.validate(make({ advance: 6000 })).advance);
   assert.ok(J.validate(make({ advanceMethod: '' })).advanceMethod);
-  assert.ok(J.validate(make({ mobile: '12345' })).mobile);
+  for (const m of ['', '12345', '98765432101', '1234567890']) assert.ok(J.validate(make({ mobile: m })).mobile);
   assert.ok(J.validate(make({ eventDate: '2026-02-31' })).eventDate);
   assert.ok(J.validate(make({ costumes: [] })).costumes);
   assert.deepEqual(J.validate(make({ advance: 0, advanceMethod: '' })), {});

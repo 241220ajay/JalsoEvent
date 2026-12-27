@@ -15,7 +15,7 @@ service cloud.firestore {
         && u.name is string && u.email is string && u.role in ['admin', 'staff'] && u.active is bool;
     }
     function goodBooking(b, id) {
-      return b.id == id && b.name is string && b.mobile is string && b.eventDate is string && b.eventTime is string
+      return b.id == id && b.name is string && b.mobile is string && b.mobile.matches('^[6-9][0-9]{9}$') && b.eventDate is string && b.eventTime is string
         && b.duration is number && b.total is number && b.advance is number && b.helperCharge is number
         && b.costumes is list && b.cancelled is bool;
     }

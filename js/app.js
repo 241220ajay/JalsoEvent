@@ -34,6 +34,9 @@
     kids.flat().forEach(k => { if (k != null && k !== false) n.append(k); });
     return n;
   }
+  const range = () => ({ by: $('dateBy').value, from: $('dateFrom').value, to: $('dateTo').value });
+  const hasRange = () => !!($('dateFrom').value || $('dateTo').value);
+  function setRange(from, to) { $('dateFrom').value = from; $('dateTo').value = to; }
   const rupees = n => '₹' + n.toLocaleString('en-IN');
   const day = (d, o) => d.toLocaleDateString('en-IN', o);
   const time = d => d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true });
@@ -83,11 +86,12 @@
         el('p', { className: 'muted' }, 'Booked on ' + day(new Date(b.bookingDate + 'T00:00:00'), { day: 'numeric', month: 'short', year: 'numeric' }) + (b.addedBy ? ' by ' + b.addedBy : ''))),
       el('div', { className: 'money' }, el('dl', {},
         el('dt', {}, 'Total'), el('dd', {}, rupees(b.total)),
-        b.helper && [el('dt', {}, 'Helper'), el('dd', {}, rupees(b.helperCharge))],
         el('dt', {}, b.advance ? 'Advance, ' + b.advanceMethod : 'Advance'), el('dd', {}, rupees(b.advance)),
-        el('dt', { className: 'last' }, lastLabel), el('dd', { className: 'last' + (owed ? ' owed' : '') }, rupees(left)))),
+        el('dt', { className: 'last' }, lastLabel), el('dd', { className: 'last' + (owed ? ' owed' : '') }, rupees(left)),
+        b.helper && [el('dt', {}, 'Helper charge, separate'), el('dd', {}, rupees(b.helperCharge))])),
       el('div', { className: 'acts' },
         owed > 0 && act('Receive ' + rupees(owed), () => receive(b), 'red'),
+        !b.cancelled && el('a', { className: 'btn wa', href: J.whatsappLink(b), target: '_blank', rel: 'noopener noreferrer' }, 'Share on WhatsApp'),
         act('Edit', () => openForm(b)),
         b.cancelled ? act('Undo cancel', () => patch(b.id, { cancelled: false }, 'Booking is active again')) : act('Cancel booking', () => cancel(b)),
         b.cancelled && isAdmin() && act('Delete', () => remove(b))));
@@ -102,14 +106,15 @@
     $('daySummary').textContent = today.length ? plural(today.length, 'event') + ' today, ' + (sum(today) ? rupees(sum(today)) + ' to collect' : 'all payments received') : 'No events today';
 
     const box = $('filters');
-    if (!box.children.length) J.FILTERS.forEach(x => box.append(el('button', { type: 'button', onclick: () => { filter = x.id; render(); } }, x.name, el('b', {}))));
+    if (!box.children.length) J.FILTERS.forEach(x => box.append(el('button', { type: 'button', onclick: () => { filter = x.id; if (x.id === 'today') setRange('', ''); render(); } }, x.name, el('b', {}))));
     J.FILTERS.forEach((x, i) => {
       box.children[i].setAttribute('aria-pressed', String(x.id === filter));
-      box.children[i].lastChild.textContent = J.select(bookings, x.id, now).length;
+      box.children[i].lastChild.textContent = J.select(bookings, x.id, now, '', x.id === 'today' ? null : range()).length;
     });
+    $('clearDates').hidden = !hasRange();
 
     const query = $('search').value.trim();
-    const shown = J.select(bookings, filter, now, query);
+    const shown = J.select(bookings, filter, now, query, range());
     $('listSummary').textContent = shown.length ? plural(shown.length, 'booking') + (sum(shown) ? ', ' + rupees(sum(shown)) + ' remaining' : '') : '';
     $('list').replaceChildren(...(shown.length ? shown.map(b => row(b, now)) : [empty(query, now)]));
   }
@@ -118,6 +123,7 @@
     const box = (h, p, btn) => el('div', { className: 'empty' }, el('h2', {}, h), el('p', { className: 'muted' }, p), btn);
     const add = el('button', { type: 'button', className: 'btn red', onclick: () => openForm() }, 'New booking');
     if (query) return box('No match for “' + query + '”', 'Check the spelling, or choose All to search every booking.');
+    if (hasRange()) return box('No bookings in these dates', 'Change the dates, choose All, or clear the dates.');
     if (!bookings.length) return box('No bookings yet', 'Add your first booking and it will show here on the day of the event.', add);
     if (filter === 'today') {
       const next = J.select(bookings, 'upcoming', now)[0];
@@ -147,13 +153,38 @@
   options(f.advanceMethod, [['', 'Choose']].concat(J.METHODS.map(m => [m, m])));
   options(f.remainingMethod, [['', 'Not received yet']].concat(J.METHODS.map(m => [m, 'Received by ' + m])));
 
+  const radio = (name, value, label) => el('label', {}, el('input', { type: 'radio', name, value }), el('span', {}, label));
+  [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].forEach(h => $('hours').append(radio('hour', String(h), String(h))));
+  function minuteChoices(extra) {
+    const list = ['00', '15', '30', '45'];
+    if (extra && !list.includes(extra)) list.push(extra);
+    $('minutes').replaceChildren(...list.map(m => radio('minute', m, ':' + m)));
+  }
+  function durationChoices(extra) {
+    const list = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 10, 12, 24];
+    if (extra && !list.includes(extra)) list.push(extra);
+    options(f.duration, [['', 'Choose']].concat(list.sort((a, b) => a - b).map(h => [String(h), h === 0.5 ? '30 minutes' : plural(h, 'hour')])));
+  }
+  const picked = name => { const x = form.querySelector('[name=' + name + ']:checked'); return x ? x.value : ''; };
+  function setTime(t) {
+    minuteChoices(t.slice(3));
+    const h = t ? Number(t.slice(0, 2)) : null;
+    const check = (name, value) => form.querySelectorAll('[name=' + name + ']').forEach(x => { x.checked = x.value === value; });
+    check('hour', h === null ? '' : String(h % 12 || 12)); check('minute', t.slice(3) || '00'); check('ampm', h !== null && h < 12 ? 'am' : 'pm');
+  }
+  function getTime() {
+    if (!picked('hour')) return '';
+    const h = Number(picked('hour')) % 12 + (picked('ampm') === 'pm' ? 12 : 0);
+    return String(h).padStart(2, '0') + ':' + picked('minute');
+  }
+
   const num = v => (v.trim() === '' ? NaN : Number(v));
 
   function read() {
     const helper = f.helper.value === 'yes';
     const advance = f.advance.value.trim() === '' ? 0 : Number(f.advance.value);
     return {
-      bookingDate: f.bookingDate.value, eventDate: f.eventDate.value, eventTime: f.eventTime.value, duration: num(f.duration.value),
+      bookingDate: f.bookingDate.value, eventDate: f.eventDate.value, eventTime: getTime(), duration: num(f.duration.value),
       eventType: (f.eventType.value === ADD ? f.newType.value : f.eventType.value).trim(), place: f.place.value.trim(),
       costumes: [...form.querySelectorAll('[name=costumes]:checked')].map(x => x.value),
       name: f.name.value.trim(), mobile: J.cleanMobile(f.mobile.value), otherMobile: J.cleanMobile(f.otherMobile.value),
@@ -166,9 +197,16 @@
     const b = read();
     $('newTypeWrap').hidden = f.eventType.value !== ADD;
     $('helperWrap').hidden = !b.helper;
-    const total = b.total || 0, charge = b.helperCharge || 0, adv = b.advance || 0;
-    $('sumText').textContent = 'Remaining: total ' + rupees(total) + (b.helper ? ' + helper ' + rupees(charge) : '') + ' − advance ' + rupees(adv);
-    $('sumValue').textContent = rupees(total + charge - adv);
+    const total = b.total || 0, adv = b.advance || 0;
+    let when = '';
+    if (b.eventTime) {
+      const x = { eventDate: b.eventDate || J.dateKey(new Date()), eventTime: b.eventTime, duration: b.duration || 0 };
+      when = time(J.startOf(x)) + (b.duration ? ' to ' + time(J.endOf(x)) : '');
+    }
+    $('timeText').textContent = when;
+    ['mobile', 'otherMobile'].forEach(k => { const n = J.cleanMobile(f[k].value).length; $(k + 'Hint').textContent = n && !f[k].closest('.bad') ? (n === 10 ? J.mobileProblem(f[k].value) || '10 digits, correct' : n + ' of 10 digits') : ''; });
+    $('sumText').textContent = 'Remaining: total ' + rupees(total) + ' − advance ' + rupees(adv);
+    $('sumValue').textContent = rupees(total - adv);
   }
 
   function showErrors(errors) {
@@ -196,7 +234,8 @@
     const types = [...new Set(J.EVENT_TYPES.concat(bookings.map(x => x.eventType)))];
     options(f.eventType, [['', 'Choose']].concat(types.map(t => [t, t]), [[ADD, 'Add new type']]));
     const v = b || { bookingDate: J.dateKey(new Date()), costumes: [], helper: false };
-    ['bookingDate', 'eventDate', 'eventTime', 'duration', 'eventType', 'place', 'name', 'mobile', 'otherMobile', 'total', 'advance', 'advanceMethod', 'remainingMethod'].forEach(k => { f[k].value = v[k] == null ? '' : v[k]; });
+    durationChoices(v.duration); setTime(v.eventTime || '');
+    ['bookingDate', 'eventDate', 'duration', 'eventType', 'place', 'name', 'mobile', 'otherMobile', 'total', 'advance', 'advanceMethod', 'remainingMethod'].forEach(k => { f[k].value = v[k] == null ? '' : v[k]; });
     f.helperCharge.value = v.helper ? v.helperCharge : '';
     f.helper.value = v.helper ? 'yes' : 'no';
     form.querySelectorAll('[name=costumes]').forEach(x => { x.checked = v.costumes.includes(x.value); });
@@ -215,7 +254,17 @@
     $('formDialog').close();
   }
 
-  form.addEventListener('input', sync);
+  form.addEventListener('input', e => {
+    const box = e.target.closest('.bad');
+    if (box) {
+      box.classList.remove('bad');
+      box.querySelectorAll('.err').forEach(x => x.remove());
+      box.querySelectorAll('[aria-invalid]').forEach(i => { i.removeAttribute('aria-invalid'); i.removeAttribute('aria-describedby'); });
+      const n = form.querySelectorAll('.bad').length;
+      $('formError').textContent = n ? plural(n, 'field') + ' to fix' : '';
+    }
+    sync();
+  });
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const b = read(), errors = J.validate(b);
@@ -232,8 +281,8 @@
     $('formError').textContent = '';
     $('formDialog').close();
     const now = new Date();
-    if (!J.select([saved], filter, now, $('search').value).length) {
-      $('search').value = '';
+    if (!J.select([saved], filter, now, $('search').value, range()).length) {
+      $('search').value = ''; setRange('', '');
       filter = ['today', 'upcoming', 'cancelled', 'event-done'].find(x => J.select([saved], x, now).length) || 'all';
       render();
     }
@@ -243,6 +292,17 @@
   $('closeForm').onclick = closeForm;
   $('formDialog').addEventListener('cancel', e => { if (e.target === $('formDialog')) { e.preventDefault(); closeForm(); } });
   $('search').addEventListener('input', render);
+
+  /* ---------- Date filter ---------- */
+  function datesChanged() { if (hasRange() && filter === 'today') filter = 'all'; render(); }
+  ['dateBy', 'dateFrom', 'dateTo'].forEach(id => $(id).addEventListener('change', () => {
+    // If the dates are the wrong way round, move the other one to match.
+    if ($('dateFrom').value && $('dateTo').value && $('dateFrom').value > $('dateTo').value) $(id === 'dateTo' ? 'dateFrom' : 'dateTo').value = $(id === 'dateTo' ? 'dateTo' : 'dateFrom').value;
+    datesChanged();
+  }));
+  $('weekBtn').onclick = () => { const d = new Date(); $('dateBy').value = 'eventDate'; setRange(J.dateKey(d), J.dateKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 6))); datesChanged(); };
+  $('monthBtn').onclick = () => { const d = new Date(); setRange(J.dateKey(new Date(d.getFullYear(), d.getMonth(), 1)), J.dateKey(new Date(d.getFullYear(), d.getMonth() + 1, 0))); datesChanged(); };
+  $('clearDates').onclick = () => { setRange('', ''); render(); };
 
   /* ---------- Backup ---------- */
   function download(name, type, text) {
@@ -308,7 +368,7 @@
     $('app').hidden = !me; $('loginPage').hidden = !!me;
     if (!me) { $('list').replaceChildren(); $('userList').replaceChildren(); showLogin(message); return; }
     login.reset();
-    filter = 'today'; $('search').value = '';
+    filter = 'today'; $('search').value = ''; setRange('', '');
     $('who').textContent = me.name + (isAdmin() ? ', admin' : '');
     $('usersBtn').hidden = !isAdmin(); $('dataTools').hidden = !isAdmin();
     const problem = e => { if (me) notice(e.message); };

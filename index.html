@@ -51,6 +51,14 @@
     <input type="search" id="search" placeholder="Search name, mobile, place or cartoon" aria-label="Search bookings">
     <p id="listSummary" aria-live="polite"></p>
   </div>
+  <div class="dates" role="group" aria-label="Filter by date">
+    <label>Filter by<select id="dateBy"><option value="eventDate">Event date</option><option value="bookingDate">Booking date</option></select></label>
+    <label>From<input type="date" id="dateFrom"></label>
+    <label>To<input type="date" id="dateTo"></label>
+    <button type="button" class="btn plain" id="weekBtn">Next 7 days</button>
+    <button type="button" class="btn plain" id="monthBtn">This month</button>
+    <button type="button" class="btn plain" id="clearDates" hidden>Clear dates</button>
+  </div>
   <div id="list"></div>
 </main>
 
@@ -102,8 +110,18 @@
           <label data-field="eventType">Event type<select name="eventType"></select></label>
           <label data-field="newType" id="newTypeWrap" class="full" hidden>New event type<input name="newType" maxlength="40" placeholder="For example, School function"></label>
           <label data-field="eventDate">Event date<input type="date" name="eventDate"></label>
-          <label data-field="eventTime">Event time<input type="time" name="eventTime"></label>
-          <label data-field="duration">Duration in hours<input type="number" name="duration" min="0.5" max="72" step="0.5" inputmode="decimal"></label>
+          <label data-field="duration">Duration<select name="duration"></select></label>
+          <div data-field="eventTime" class="field full">
+            <span>Event time <b id="timeText"></b></span>
+            <div class="time">
+              <div class="choice hours" id="hours" role="radiogroup" aria-label="Hour"></div>
+              <div class="choice" id="minutes" role="radiogroup" aria-label="Minutes"></div>
+              <div class="choice" role="radiogroup" aria-label="AM or PM">
+                <label><input type="radio" name="ampm" value="am"><span>AM</span></label>
+                <label><input type="radio" name="ampm" value="pm" checked><span>PM</span></label>
+              </div>
+            </div>
+          </div>
           <label data-field="place" class="full">Event place (address)<textarea name="place" rows="2" maxlength="400"></textarea></label>
         </div>
       </fieldset>
@@ -112,8 +130,8 @@
         <legend>Customer</legend>
         <div class="grid">
           <label data-field="name" class="full">Customer name<input name="name" maxlength="80" autocomplete="off"></label>
-          <label data-field="mobile">Mobile number<input type="tel" name="mobile" inputmode="tel" autocomplete="off"></label>
-          <label data-field="otherMobile">Other mobile (optional)<input type="tel" name="otherMobile" inputmode="tel" autocomplete="off"></label>
+          <label data-field="mobile">Mobile number<input type="tel" name="mobile" inputmode="tel" autocomplete="off"><span class="hint" id="mobileHint"></span></label>
+          <label data-field="otherMobile">Other mobile (optional)<input type="tel" name="otherMobile" inputmode="tel" autocomplete="off"><span class="hint" id="otherMobileHint"></span></label>
         </div>
       </fieldset>
 
@@ -128,7 +146,7 @@
               <label><input type="radio" name="helper" value="yes"><span>Yes</span></label>
             </div>
           </div>
-          <label data-field="helperCharge" id="helperWrap" class="full" hidden>Helper charge (₹)<input type="number" name="helperCharge" min="0" step="1" inputmode="numeric"></label>
+          <label data-field="helperCharge" id="helperWrap" class="full" hidden>Helper charge (₹), kept separate from the total<input type="number" name="helperCharge" min="0" step="1" inputmode="numeric"></label>
           <label data-field="advance">Advance amount (₹)<input type="number" name="advance" min="0" step="1" inputmode="numeric"></label>
           <label data-field="advanceMethod">Advance paid by<select name="advanceMethod"></select></label>
           <div class="sum full" aria-live="polite"><span id="sumText"></span><strong id="sumValue"></strong></div>

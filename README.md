@@ -5,7 +5,9 @@ Booking log for Jalso Event, Surat. It is a plain website with no build step: op
 ## What it does
 
 - Logs each booking: booking date, event date, time and duration, event type (you can add your own), cartoon, address, customer, two mobile numbers, total, helper charge, advance, and how each payment was made.
-- Works out the remaining amount: **total + helper charge − advance**.
+- Works out the remaining amount: **total − advance**. The helper charge is recorded separately and is in neither figure.
+- Filters by event date or booking date.
+- Opens WhatsApp with the booking details ready to send to the customer.
 - Opens on today's events.
 
 | Filter | Shows |
