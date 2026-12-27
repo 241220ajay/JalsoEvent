@@ -12,7 +12,7 @@ const list = (dir = '') => fs.readdirSync(path.join(root, dir), { withFileTypes:
 
 test('every file the page uses exists', () => {
   const used = [...read('index.html').matchAll(/(?:src|href)="(?!https?:|#)([^"]+)"/g)].map(m => m[1])
-    .concat([...read('css/style.css').matchAll(/url\(\.\.\/([^)]+)\)/g)].map(m => m[1]), J.COSTUMES.map(c => 'images/' + c.id + '.webp'), 'js/vendor/firebase.js');
+    .concat([...read('css/style.css').matchAll(/url\(\.\.\/([^)]+)\)/g)].map(m => m[1]), J.allCartoons().map(c => c.photo), 'js/vendor/firebase.js');
   assert.ok(used.length > 15);
   assert.deepEqual(used.filter(f => !fs.existsSync(path.join(root, f))), []);
 });
