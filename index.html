@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0a0b0c">
+<title>Jalso Event bookings</title>
+<link rel="icon" href="images/icon.png">
+<link rel="apple-touch-icon" href="images/icon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <img class="logo" src="images/logo.webp" width="480" height="480" alt="Jalso Event, Surat">
+    <div class="top-text">
+      <h1 id="dayTitle"></h1>
+      <p id="daySummary"></p>
+    </div>
+    <button class="btn gold" id="newBtn" type="button">New booking</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="notice" id="storageNotice" role="alert" hidden></p>
+  <div class="filters" id="filters" role="group" aria-label="Show bookings"></div>
+  <div class="tools">
+    <input type="search" id="search" placeholder="Search name, mobile, place or cartoon" aria-label="Search bookings">
+    <p id="listSummary" aria-live="polite"></p>
+  </div>
+  <div id="list"></div>
+</main>
+
+<footer class="wrap foot">
+  <p>Bookings are saved only in this browser on this device. Download a backup regularly.</p>
+  <div class="foot-btns">
+    <button class="btn plain" id="backupBtn" type="button">Download backup</button>
+    <button class="btn plain" id="restoreBtn" type="button">Restore backup</button>
+    <button class="btn plain" id="csvBtn" type="button">Download for Excel</button>
+    <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+  </div>
+</footer>
+
+<dialog id="formDialog" class="sheet" aria-labelledby="formTitle">
+  <form id="form" novalidate>
+    <div class="sheet-head">
+      <h2 id="formTitle">New booking</h2>
+      <button type="button" class="btn plain" id="closeForm">Close</button>
+    </div>
+    <div class="sheet-body">
+      <fieldset>
+        <legend>Cartoon</legend>
+        <div class="costumes" id="costumes" data-field="costumes"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Event</legend>
+        <div class="grid">
+          <label data-field="bookingDate">Booking date<input type="date" name="bookingDate"></label>
+          <label data-field="eventType">Event type<select name="eventType"></select></label>
+          <label data-field="newType" id="newTypeWrap" class="full" hidden>New event type<input name="newType" maxlength="40" placeholder="For example, School function"></label>
+          <label data-field="eventDate">Event date<input type="date" name="eventDate"></label>
+          <label data-field="eventTime">Event time<input type="time" name="eventTime"></label>
+          <label data-field="duration">Duration in hours<input type="number" name="duration" min="0.5" max="72" step="0.5" inputmode="decimal"></label>
+          <label data-field="place" class="full">Event place (address)<textarea name="place" rows="2" maxlength="400"></textarea></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Customer</legend>
+        <div class="grid">
+          <label data-field="name" class="full">Customer name<input name="name" maxlength="80" autocomplete="off"></label>
+          <label data-field="mobile">Mobile number<input type="tel" name="mobile" inputmode="tel" autocomplete="off"></label>
+          <label data-field="otherMobile">Other mobile (optional)<input type="tel" name="otherMobile" inputmode="tel" autocomplete="off"></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Payment</legend>
+        <div class="grid">
+          <label data-field="total">Total amount (₹)<input type="number" name="total" min="0" step="1" inputmode="numeric"></label>
+          <div data-field="helper" class="field">
+            <span id="helperLabel">Do you need a helper?</span>
+            <div class="choice" role="radiogroup" aria-labelledby="helperLabel">
+              <label><input type="radio" name="helper" value="no" checked><span>No</span></label>
+              <label><input type="radio" name="helper" value="yes"><span>Yes</span></label>
+            </div>
+          </div>
+          <label data-field="helperCharge" id="helperWrap" class="full" hidden>Helper charge (₹)<input type="number" name="helperCharge" min="0" step="1" inputmode="numeric"></label>
+          <label data-field="advance">Advance amount (₹)<input type="number" name="advance" min="0" step="1" inputmode="numeric"></label>
+          <label data-field="advanceMethod">Advance paid by<select name="advanceMethod"></select></label>
+          <div class="sum full" aria-live="polite"><span id="sumText"></span><strong id="sumValue"></strong></div>
+          <label data-field="remainingMethod" class="full">Remaining payment<select name="remainingMethod"></select></label>
+        </div>
+      </fieldset>
+    </div>
+    <div class="sheet-foot">
+      <p id="formError" role="alert"></p>
+      <button type="submit" class="btn red">Save booking</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="ask" class="ask" aria-labelledby="askTitle">
+  <h2 id="askTitle"></h2>
+  <p id="askText"></p>
+  <div id="askBtns" class="ask-btns"></div>
+</dialog>
+<div id="toast" class="toast" role="status"></div>
+
+<script src="js/logic.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
