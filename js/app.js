@@ -626,7 +626,7 @@
   function renderCartoons() {
     $('cartoonList').replaceChildren(...J.allCartoons().map(c => el('li', { className: c.active ? '' : 'off' },
       el('img', { src: c.photo, alt: '' }), el('div', {}, el('strong', {}, c.name), !c.active && el('span', { className: 'muted' }, 'Hidden from new bookings and the menu')),
-      el('button', { type: 'button', className: 'btn plain', onclick: () => { editCartoon(c); $('cartoonsTitle').scrollIntoView(); cartoonForm.scrollIntoView({ block: 'start' }); T.name.focus({ preventScroll: true }); } }, 'Edit'),
+      el('button', { type: 'button', className: 'btn plain', onclick: () => { editCartoon(c); $('cartoonsDialog').querySelector('.sheet-body').scrollTop = 0; T.name.focus({ preventScroll: true }); } }, 'Edit'),
       el('button', { type: 'button', className: 'btn plain', onclick: () => saveCartoon(c, { active: !c.active }, c.active ? c.name + ' hidden' : c.name + ' is back') }, c.active ? 'Hide' : 'Show'))));
   }
   async function saveCartoon(c, changes, done) {
