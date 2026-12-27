@@ -1,6 +1,19 @@
 # JalsoEvent
 
-Booking log for Jalso Event, Surat. It is a plain website with no build step: open `index.html` in a browser.
+Booking log for Jalso Event, Surat. It is a plain website with no build step, for staff only.
+
+## Links
+
+| What | Link |
+| --- | --- |
+| Live website | https://241220ajay.github.io/JalsoEvent/ |
+| Firebase project | https://console.firebase.google.com/project/jalso-event/overview |
+| Firebase logins | https://console.firebase.google.com/project/jalso-event/authentication/users |
+| Firebase database | https://console.firebase.google.com/project/jalso-event/firestore |
+| Firebase project settings | https://console.firebase.google.com/project/jalso-event/settings/general |
+| Instagram | https://www.instagram.com/jalsoevent |
+
+The website asks for a login. The Firebase links open only for people who have been given access to the project.
 
 ## What it does
 
@@ -38,20 +51,27 @@ Everyone signed in sees the same list. Customers have no access.
 - **Test mode** (`null`): logins and bookings stay in one browser. It is for trying the site, not for real customer details.
 - **Live mode** (the current setting, Firebase project `jalso-event`): logins and bookings are in one shared Firebase database, and `firestore.rules` controls who can read them.
 
-### Go live
+### How the live site is set up
 
-1. At https://console.firebase.google.com create a project on the free Spark plan.
-2. **Authentication:** turn on Email/Password. Under Users, add the owner's email and a strong password.
-3. **Firestore Database:** create it in production mode, in a Mumbai (asia-south1) location.
-4. **Firestore Rules:** paste `firestore.rules`, replace `OWNER-EMAIL-HERE` with the owner's email in small letters, and publish. Do not commit the email here.
-5. **Project settings:** add a web app and copy its `firebaseConfig` into `js/config.js`.
-6. Sign in on the site with the owner's email. That account becomes the admin and can add everyone else.
+This is already done. It is kept here in case the project ever has to be created again.
 
-Never commit a backup or Excel file to this repository: they hold customers' names, numbers and addresses.
+1. Firebase project on the free Spark plan.
+2. **Authentication:** Email/Password is on. The first admin login is added under Users.
+3. **Firestore Database:** production mode, in Mumbai (asia-south1).
+4. **Firestore Rules:** the text of `firestore.rules`, with `OWNER-EMAIL-HERE` replaced by the first admin's email in small letters. Change the email only in the Firebase console, never in this repository.
+5. **Project settings:** a web app, with its `firebaseConfig` in `js/config.js`. These values are public identifiers, not passwords.
+6. The first admin signs in on the site, then adds everyone else under **Users**.
 
-## Put it online
+If `firestore.rules` changes in this repository, publish it again in the Firebase console. Merging does not do that.
 
-The repository owner opens **Settings → Pages**, chooses **Deploy from a branch**, picks the branch and `/ (root)`, then saves.
+### Keep out of this repository
+
+- Backup and Excel files. They hold customers' names, numbers and addresses.
+- Names, emails and passwords of the people who use the site.
+
+## Hosting
+
+GitHub Pages publishes the `main` branch, folder `/ (root)`, at the live link above. Every merge into `main` updates the website a minute or two later. The setting is under **Settings → Pages**.
 
 ## Change it
 
@@ -65,5 +85,5 @@ The repository owner opens **Settings → Pages**, chooses **Deploy from a branc
 
 1. Work on a new branch and open a pull request into `main`.
 2. The **Validate** check must pass. It runs the tests and checks the website files.
-3. Ajay reviews and approves.
-4. Only then is it merged. The website updates by itself a minute or two later.
+3. The repository owner reviews and approves.
+4. Only then is it merged.
