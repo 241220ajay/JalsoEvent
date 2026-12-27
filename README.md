@@ -56,6 +56,7 @@ The repository owner opens **Settings → Pages**, chooses **Deploy from a branc
 
 ## Change it
 
-- Add a cartoon: put a 360 × 450 `.webp` photo in `images/` and add a line to `COSTUMES` in `js/logic.js`. The `id` must match the file name.
+- Add a cartoon, change a name or photo, or hide one: sign in as an admin and open **Cartoons**. No code is needed.
+- Change the menu text, prices or contact details: **Edit contact details** on the site. If the menu is empty, customers get the current cartoon list.
 - Run the tests: `node --test`
 - `js/vendor/firebase.js` is the official `firebase` npm package, version 13.5.1, bundled into one file.

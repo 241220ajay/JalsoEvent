@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
 
-  // To add a costume: put its photo in images/ and add a line here.
+  // The starting list. An admin adds, renames, hides and changes photos on the site itself.
   const COSTUMES = [
     { id: 'gorilla', name: 'Gorilla' },
     { id: 'panda', name: 'Panda' },
@@ -12,6 +12,21 @@
     { id: 'dangerous-gorilla', name: 'Dangerous gorilla' },
     { id: 'horned-monster', name: 'Horned monster' }
   ];
+  let cartoons = [];
+  // Puts the admin's saved changes on top of the starting list.
+  function setCartoons(saved) {
+    const m = new Map(COSTUMES.map(c => [c.id, { id: c.id, name: c.name, photo: 'images/' + c.id + '.webp', active: true }]));
+    (saved || []).slice().sort((a, b) => (a.added || 0) - (b.added || 0)).forEach(c => {
+      if (!c || typeof c.id !== 'string' || typeof c.name !== 'string') return;
+      const photo = /^data:image\/jpeg;base64,/.test(c.photo) ? c.photo : (m.get(c.id) || { photo: '' }).photo;
+      m.set(c.id, { id: c.id, name: c.name, photo, active: c.active !== false });
+    });
+    cartoons = [...m.values()];
+  }
+  setCartoons([]);
+  const allCartoons = () => cartoons;
+  const findCartoon = id => cartoons.find(c => c.id === id);
+
   const EVENT_TYPES = ['Birthday', 'Wedding', 'Baby shower', 'Shop opening'];
   // Shown until an admin saves other details on the site.
   const CONTACT = { name: 'Hardik Vora', phones: '8347131966', email: '', menu: '', instagram: 'jalsoevent' };
@@ -28,6 +43,7 @@
   const eventDay = b => new Date(b.eventDate + 'T00:00:00');
   // A time before 5 am belongs to the night of the event date, so it falls on the next calendar day.
   const afterMidnight = b => b.eventTime < '05:00';
+  const periodOf = b => (afterMidnight(b) || b.eventTime >= '18:00' ? 'Night' : b.eventTime < '12:00' ? 'Morning' : 'Evening');
   function startOf(b) {
     const d = new Date(b.eventDate + 'T' + b.eventTime + ':00');
     if (afterMidnight(b)) d.setDate(d.getDate() + 1);
@@ -85,7 +101,7 @@
     return [b.building, b.area, near, b.city, last].filter(Boolean).join(', ') || b.place || '';
   }
 
-  const costumeNames = b => b.costumes.map(id => (COSTUMES.find(c => c.id === id) || { name: id }).name).join(', ');
+  const costumeNames = b => b.costumes.map(id => (findCartoon(id) || { name: id }).name).join(', ');
 
   // "+91 98765-43210", "098765 43210" and "9876543210" all become 9876543210.
   function cleanMobile(v) {
@@ -159,7 +175,7 @@
   // Accepts a profile link, @name or name, and drops tracking codes from links.
   const cleanInstagram = v => String(v || '').trim().replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, '').replace(/^@/, '').replace(/[/?#].*$/, '');
   const instagramLink = id => 'https://www.instagram.com/' + id;
-  const cartoonList = () => COSTUMES.map(c => c.name).join(', ');
+  const cartoonList = () => cartoons.filter(c => c.active).map(c => c.name).join(', ');
 
   function checkContact(c) {
     const phones = phoneList(c.phones);
@@ -183,7 +199,7 @@
     return [
       '*Jalso Event, Surat*', 'Hello ' + b.name + ', here are your booking details.', '',
       'Event: ' + b.eventType, 'Date: ' + eventDay(b).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
-      'Time: ' + s.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }) + (afterMidnight(b) ? ' (after midnight, ' + s.toLocaleDateString('en-IN', { day: 'numeric', month: 'long' }) + ')' : ''),
+      'Time: ' + s.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }) + ' (' + periodOf(b) + (afterMidnight(b) ? ', after midnight, ' + s.toLocaleDateString('en-IN', { day: 'numeric', month: 'long' }) : '') + ')',
       'Duration: ' + b.duration + (b.duration === 1 ? ' hour' : ' hours'), 'Cartoon: ' + costumeNames(b), 'Place: ' + addressText(b), '',
       'Total amount: ' + rs(b.total), 'Advance paid: ' + rs(b.advance) + (b.advance ? ' (' + b.advanceMethod + ')' : ''),
       left > 0 && b.remainingMethod ? 'Remaining paid: ' + rs(left) + ' (' + b.remainingMethod + ')' : '*Remaining amount: ' + rs(left) + '*', '',
@@ -194,9 +210,9 @@
 
   function toCSV(list, now) {
     const label = { upcoming: 'Upcoming', live: 'Happening now', over: 'To complete', 'event-done': 'Completed, payment remaining', 'order-done': 'Order completed', cancelled: 'Cancelled' };
-    const rows = [['Booking date', 'Event date', 'Event time', 'Duration (hours)', 'Event type', 'Cartoon', 'Building', 'Area', 'Nearby', 'City', 'State', 'Pincode', 'Customer', 'Mobile', 'Other mobile',
+    const rows = [['Booking date', 'Event date', 'Event time', 'Part of day', 'Duration (hours)', 'Event type', 'Cartoon', 'Building', 'Area', 'Nearby', 'City', 'State', 'Pincode', 'Customer', 'Mobile', 'Other mobile',
       'Total amount', 'Helper', 'Helper charge (not in total)', 'Advance', 'Advance paid by', 'Remaining', 'Remaining paid by', 'Still to collect', 'Refund', 'Refund paid by', 'Payment files', 'Status', 'Added by']];
-    list.forEach(b => rows.push([b.bookingDate, b.eventDate, b.eventTime, b.duration, b.eventType, costumeNames(b), b.building || b.place || '', b.area || '', b.nearby || '', b.city || '', b.state || '', b.pincode || '', b.name, b.mobile, b.otherMobile,
+    list.forEach(b => rows.push([b.bookingDate, b.eventDate, b.eventTime, periodOf(b), b.duration, b.eventType, costumeNames(b), b.building || b.place || '', b.area || '', b.nearby || '', b.city || '', b.state || '', b.pincode || '', b.name, b.mobile, b.otherMobile,
       b.total, b.helper ? 'Yes' : 'No', b.helper ? b.helperCharge : 0, b.advance, b.advanceMethod, remaining(b), b.remainingMethod, due(b), b.refundAmount || 0, b.refundMethod || '', (b.files || []).length, label[status(b, now)], b.addedBy || '']));
     const cell = v => {
       let t = String(v);
@@ -206,6 +222,6 @@
     return '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n');
   }
 
-  const api = { COSTUMES, EVENT_TYPES, METHODS, FILTERS, PERIODS, eventDay, afterMidnight, ADDRESS, addressText, dateKey, startOf, endOf, mobileProblem, CONTACT, phoneList, showPhone, instagramLink, cartoonList, checkContact, contactText, sendLink, whatsappText, whatsappLink, remaining, paid, due, status, select, costumeNames, cleanMobile, validate, fromBackup, toCSV };
+  const api = { setCartoons, allCartoons, findCartoon, periodOf, EVENT_TYPES, METHODS, FILTERS, PERIODS, eventDay, afterMidnight, ADDRESS, addressText, dateKey, startOf, endOf, mobileProblem, CONTACT, phoneList, showPhone, instagramLink, cartoonList, checkContact, contactText, sendLink, whatsappText, whatsappLink, remaining, paid, due, status, select, costumeNames, cleanMobile, validate, fromBackup, toCSV };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Jalso = api;
 })(this);

@@ -162,6 +162,16 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .login-insta{text-align:center;margin-top:24px}
 .login-insta a{color:var(--maroon);font-weight:600}
 
+#cartoonForm{margin-bottom:28px}
+.cartoon-edit{display:flex;gap:20px;align-items:flex-start}
+.cartoon-edit>div{flex:1;display:grid;gap:14px;min-width:0}
+.cartoon-edit label{font-weight:600}
+.cartoon-edit input{margin-top:4px;font-weight:400}
+.cartoon-edit img{width:112px;height:140px;object-fit:cover;border-radius:56px;border:3px solid var(--gold);flex:none}
+#cartoonList img{width:52px;height:65px;object-fit:cover;border-radius:26px;border:2px solid var(--gold);flex:none}
+#cartoonList li>div{flex:1}
+#cartoonList li.off img{opacity:.4}
+
 .testbar{background:var(--gold);padding:8px 20px;text-align:center;font-weight:600}
 .loading{padding:80px 20px;text-align:center;color:var(--muted)}
 .login-page{padding:40px 20px 60px;min-height:80vh}
@@ -173,7 +183,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 #login p:empty,#userError:empty{display:none}
 .btn:disabled{opacity:.6;cursor:default}
 .top-acts{display:grid;justify-items:end;gap:8px}
-.account{display:flex;align-items:center;gap:4px 14px;color:var(--cream)}
+.account{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;color:var(--cream)}
 .account button{border:0;background:none;color:var(--gold);text-decoration:underline;text-underline-offset:3px;padding:6px 0;cursor:pointer}
 .users ul{list-style:none;margin:0 0 28px;padding:0}
 .users li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}

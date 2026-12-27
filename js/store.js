@@ -14,8 +14,8 @@
 
   /* ---------- Test mode ---------- */
   function testStore() {
-    const FILE = 'jalso-event-test-file-', BOOKINGS = 'jalso-event-bookings', USERS = 'jalso-event-test-users', SESSION = 'jalso-event-test-session', CONTACT = 'jalso-event-test-contact';
-    let me = null, onSession, onBookings, onUsers, onContact;
+    const FILE = 'jalso-event-test-file-', BOOKINGS = 'jalso-event-bookings', USERS = 'jalso-event-test-users', SESSION = 'jalso-event-test-session', CONTACT = 'jalso-event-test-contact', CARTOONS = 'jalso-event-test-cartoons';
+    let me = null, onSession, onBookings, onUsers, onContact, onCartoons;
 
     function readList(key) {
       let raw;
@@ -87,6 +87,8 @@
       },
       async getFile(id) { const raw = localStorage.getItem(FILE + id); return raw ? JSON.parse(raw) : null; },
       async restore(list) { change(l => { const m = new Map(l.map(b => [b.id, b])); list.forEach(b => m.set(b.id, b)); return [...m.values()]; }); },
+      watchCartoons(cb) { onCartoons = cb; cb(readList(CARTOONS)); return () => { onCartoons = null; }; },
+      async saveCartoon(c) { const next = readList(CARTOONS).filter(x => x.id !== c.id).concat(c); writeList(CARTOONS, next); if (onCartoons) onCartoons(next); },
       watchContact(cb) {
         onContact = cb;
         let c = null;
@@ -182,6 +184,8 @@
           await send(batch.commit());
         }
       },
+      watchCartoons: (cb, onError) => F.onSnapshot(F.collection(db, 'cartoons'), s => cb(list(s)), e => onError(nice(e))),
+      saveCartoon: c => send(F.setDoc(F.doc(db, 'cartoons', c.id), c), 60000),
       watchContact: (cb, onError) => F.onSnapshot(F.doc(db, 'settings', 'contact'), s => cb(s.data() || null), e => onError(nice(e))),
       saveContact: c => send(F.setDoc(F.doc(db, 'settings', 'contact'), c)),
       watchUsers: (cb, onError) => F.onSnapshot(F.collection(db, 'users'), s => cb(list(s)), e => onError(nice(e))),

@@ -75,8 +75,8 @@
         el('strong', {}, time(start)),
         el('span', {}, isToday ? 'Today' : day(J.eventDay(b), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })),
         J.afterMidnight(b) && el('span', {}, 'After midnight, ' + day(start, { day: 'numeric', month: 'short' })),
-        el('span', {}, plural(b.duration, 'hour'))),
-      el('div', { className: 'pics' }, b.costumes.map(id => J.COSTUMES.some(c => c.id === id) && el('img', { src: 'images/' + id + '.webp', alt: '' }))),
+        el('span', {}, J.periodOf(b) + ', ' + plural(b.duration, 'hour'))),
+      el('div', { className: 'pics' }, b.costumes.map(id => { const c = J.findCartoon(id); return c && c.photo && el('img', { src: c.photo, alt: '' }); })),
       el('div', { className: 'what' },
         el('span', { className: 'tag ' + st }, TAGS[st]),
         el('h3', {}, b.name),
@@ -148,6 +148,14 @@
   const friendly = text => Object.assign(new Error(text), { friendly: true });
   const asDataURL = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob); });
 
+  async function withImage(file, use) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image(); img.src = url;
+      try { await img.decode(); } catch (e) { throw friendly(file.name + ' could not be opened. Choose a JPG or PNG picture.'); }
+      return use(img);
+    } finally { URL.revokeObjectURL(url); }
+  }
   // Photos become a smaller JPG, so they load fast and fit the free database. Other files are kept as they are.
   async function prepare(file) {
     const ext = file.name.split('.').pop().toLowerCase();
@@ -156,10 +164,7 @@
       return { type: FILE_TYPES[ext], data: 'data:' + FILE_TYPES[ext] + ';base64,' + (await asDataURL(file)).split(',')[1] };
     }
     if (!['jpg', 'jpeg', 'png'].includes(ext)) throw friendly(file.name + ' cannot be added. Use JPG, PNG, PDF or Word.');
-    const url = URL.createObjectURL(file);
-    try {
-      const img = new Image(); img.src = url;
-      try { await img.decode(); } catch (e) { throw friendly(file.name + ' could not be opened. Choose another picture.'); }
+    return withImage(file, img => {
       let size = 1600;
       for (;;) {
         const scale = Math.min(1, size / Math.max(img.naturalWidth, img.naturalHeight));
@@ -169,7 +174,7 @@
         if (data.length < 500000 || size < 500) return { type: 'image/jpeg', data };
         size *= 0.75;
       }
-    } finally { URL.revokeObjectURL(url); }
+    });
   }
   async function upload(bookingId, files, kind) {
     if (files.length > 5) throw friendly('Add up to 5 files at a time.');
@@ -286,7 +291,8 @@
 
   /* ---------- Form ---------- */
   const options = (sel, list) => sel.replaceChildren(...list.map(([value, label]) => el('option', { value }, label)));
-  J.COSTUMES.forEach(c => $('costumes').append(el('label', {}, el('input', { type: 'checkbox', name: 'costumes', value: c.id }), el('img', { src: 'images/' + c.id + '.webp', alt: '' }), el('span', {}, c.name))));
+  // Hidden cartoons are offered only when the booking already has them.
+  const cartoonChoices = chosen => $('costumes').replaceChildren(...J.allCartoons().filter(c => c.active || chosen.includes(c.id)).map(c => el('label', {}, el('input', { type: 'checkbox', name: 'costumes', value: c.id }), el('img', { src: c.photo, alt: '' }), el('span', {}, c.name))));
   options(f.advanceMethod, [['', 'Choose']].concat(J.METHODS.map(m => [m, m])));
   options(f.remainingMethod, [['', 'Not received yet']].concat(J.METHODS.map(m => [m, 'Received by ' + m])));
 
@@ -391,6 +397,7 @@
     if (b && b.place && !b.building) f.building.value = b.place;
     ['area', 'city'].forEach((k, i) => $(['areas', 'cities'][i]).replaceChildren(...[...new Set(bookings.map(x => x[k]).filter(Boolean))].map(value => el('option', { value }))));
     f.helperCharge.value = v.helper ? v.helperCharge : '';
+    cartoonChoices(v.costumes);
     f.helper.value = v.helper ? 'yes' : 'no';
     form.querySelectorAll('[name=costumes]').forEach(x => { x.checked = v.costumes.includes(x.value); });
     $('formTitle').textContent = b ? 'Edit booking' : 'New booking';
@@ -529,10 +536,12 @@
     login.reset();
     filter = 'today'; $('search').value = ''; setRange('', '');
     $('who').textContent = me.name + (isAdmin() ? ', admin' : '');
-    $('usersBtn').hidden = !isAdmin(); $('dataTools').hidden = !isAdmin();
+    $('usersBtn').hidden = $('cartoonsBtn').hidden = !isAdmin(); $('dataTools').hidden = !isAdmin();
     const problem = e => { if (me) notice(e.message); };
     notice('');
     contact = J.CONTACT; $('sendTo').value = ''; renderContact();
+    savedCartoons = []; J.setCartoons([]);
+    stops.push(store.watchCartoons(l => { savedCartoons = l; J.setCartoons(l); renderCartoons(); renderContact(); render(); }, problem));
     stops.push(store.watchContact(c => { contact = Object.assign({}, J.CONTACT, c); renderContact(); render(); }, problem));
     stops.push(store.watchBookings(list => { bookings = list; render(); }, problem));
     if (isAdmin()) stops.push(store.watchUsers(list => { users = list; renderUsers(); }, problem));
@@ -575,6 +584,60 @@
     catch (err) { $('contactError').textContent = err.friendly ? err.message : 'Not saved. Try again.'; }
     finally { btn.disabled = false; }
   });
+
+  /* ---------- Cartoons ---------- */
+  const cartoonForm = $('cartoonForm'), T = cartoonForm.elements;
+  let cartoonEdit = null, cartoonPhoto = '', savedCartoons = [], photoTurn = 0;
+  // Same 4:5 shape as the other photos. Tall pictures keep the top, where the face is.
+  const cropPhoto = file => withImage(file, img => {
+    const w = 360, h = 450, scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+    const c = el('canvas', { width: w, height: h }), x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, w, h);
+    x.drawImage(img, (w - img.naturalWidth * scale) / 2, (h - img.naturalHeight * scale) * 0.15, img.naturalWidth * scale, img.naturalHeight * scale);
+    return c.toDataURL('image/jpeg', 0.82);
+  });
+  function editCartoon(c) {
+    cartoonForm.reset(); cartoonEdit = c || null; cartoonPhoto = ''; photoTurn++;
+    $('cartoonFormTitle').textContent = c ? 'Edit ' + c.name : 'Add a cartoon';
+    $('cartoonOk').textContent = c ? 'Save cartoon' : 'Add cartoon'; $('cartoonStop').hidden = !c; $('cartoonError').textContent = '';
+    T.name.value = c ? c.name : '';
+    $('cartoonPreview').hidden = !c; if (c) $('cartoonPreview').src = c.photo;
+  }
+  function renderCartoons() {
+    $('cartoonList').replaceChildren(...J.allCartoons().map(c => el('li', { className: c.active ? '' : 'off' },
+      el('img', { src: c.photo, alt: '' }), el('div', {}, el('strong', {}, c.name), !c.active && el('span', { className: 'muted' }, 'Hidden from new bookings and the menu')),
+      el('button', { type: 'button', className: 'btn plain', onclick: () => { editCartoon(c); $('cartoonsTitle').scrollIntoView(); cartoonForm.scrollIntoView({ block: 'start' }); T.name.focus({ preventScroll: true }); } }, 'Edit'),
+      el('button', { type: 'button', className: 'btn plain', onclick: () => saveCartoon(c, { active: !c.active }, c.active ? c.name + ' hidden' : c.name + ' is back') }, c.active ? 'Hide' : 'Show'))));
+  }
+  async function saveCartoon(c, changes, done) {
+    const old = savedCartoons.find(x => x.id === c.id) || {};
+    try {
+      await store.saveCartoon(Object.assign({ id: c.id, name: c.name, photo: old.photo || '', active: c.active, added: old.added || Date.now() }, changes));
+      toast(done); return true;
+    } catch (err) { $('cartoonError').textContent = err.friendly ? err.message : 'Not saved. Try again.'; $('cartoonError').scrollIntoView({ block: 'center' }); return false; }
+  }
+  T.photo.addEventListener('change', async () => {
+    const file = T.photo.files[0], turn = ++photoTurn;
+    $('cartoonError').textContent = ''; cartoonPhoto = '';
+    if (!file) return;
+    try { const data = await cropPhoto(file); if (turn !== photoTurn) return; cartoonPhoto = data; $('cartoonPreview').src = data; $('cartoonPreview').hidden = false; }
+    catch (err) { if (turn === photoTurn) { T.photo.value = ''; $('cartoonError').textContent = err.message; } }
+  });
+  cartoonForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = T.name.value.trim(), c = cartoonEdit;
+    const bad = !name ? 'Enter the cartoon name.' : J.allCartoons().some(x => x.name.toLowerCase() === name.toLowerCase() && (!c || x.id !== c.id)) ? 'There is already a cartoon called ' + name + '.'
+      : !c && !cartoonPhoto ? 'Choose a photo.' : '';
+    $('cartoonError').textContent = bad;
+    if (bad) return;
+    $('cartoonOk').disabled = true;
+    const ok = await saveCartoon(c || { id: 'c-' + store.newId(), name, active: true }, Object.assign({ name }, cartoonPhoto ? { photo: cartoonPhoto } : {}), c ? 'Cartoon saved' : name + ' added');
+    $('cartoonOk').disabled = false;
+    if (ok) editCartoon(null);
+  });
+  $('cartoonStop').onclick = () => editCartoon(null);
+  $('cartoonsBtn').onclick = () => { editCartoon(null); renderCartoons(); $('cartoonsDialog').showModal(); };
+  $('closeCartoons').onclick = () => $('cartoonsDialog').close();
 
   /* ---------- Users ---------- */
   const userForm = $('userForm'), U = userForm.elements;

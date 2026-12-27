@@ -40,7 +40,7 @@
     </div>
     <div class="top-acts">
       <button class="btn gold" id="newBtn" type="button">New booking</button>
-      <div class="account"><span id="who"></span><button type="button" id="usersBtn">Users</button><button type="button" id="signOutBtn">Sign out</button></div>
+      <div class="account"><span id="who"></span><button type="button" id="cartoonsBtn">Cartoons</button><button type="button" id="usersBtn">Users</button><button type="button" id="signOutBtn">Sign out</button></div>
     </div>
   </div>
 </header>
@@ -187,6 +187,25 @@
       <button type="submit" class="btn red">Save booking</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="cartoonsDialog" class="sheet users" aria-labelledby="cartoonsTitle">
+  <div class="sheet-head"><h2 id="cartoonsTitle">Cartoons</h2><button type="button" class="btn plain" id="closeCartoons">Close</button></div>
+  <div class="sheet-body">
+    <form id="cartoonForm" novalidate>
+      <h3 id="cartoonFormTitle">Add a cartoon</h3>
+      <div class="cartoon-edit">
+        <img id="cartoonPreview" alt="Photo preview" hidden>
+        <div>
+          <label>Name<input name="name" maxlength="40" autocomplete="off"></label>
+          <label>Photo<input type="file" name="photo" accept="image/*"><span class="hint">A standing photo works best. It is cropped to fit.</span></label>
+        </div>
+      </div>
+      <p id="cartoonError" class="err" role="alert"></p>
+      <div class="ask-btns"><button type="submit" class="btn red" id="cartoonOk">Add cartoon</button><button type="button" class="btn plain" id="cartoonStop" hidden>Stop editing</button></div>
+    </form>
+    <ul id="cartoonList"></ul>
+  </div>
 </dialog>
 
 <dialog id="contactDialog" class="ask" aria-labelledby="contactFormTitle">

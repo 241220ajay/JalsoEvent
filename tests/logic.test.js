@@ -69,7 +69,7 @@ test('a time after midnight belongs to the night of the event date', () => {
   assert.equal(J.status(b, now), 'upcoming');
   assert.equal(J.select([b], 'today', now).length, 1);
   assert.equal(J.select([b], 'today', new Date('2026-12-28T00:30:00')).length, 1);
-  assert.match(J.whatsappText(b), /Date: Sunday,? 27 December 2026\nTime: 1:00 am \(after midnight, 28 December\)/);
+  assert.match(J.whatsappText(b), /Date: Sunday,? 27 December 2026\nTime: 1:00 am \(Night, after midnight, 28 December\)/);
 });
 test('contact details are cleaned, checked and sent', () => {
   const raw = { name: ' Hardik Vora ', phones: '+91 83471 31966, 9876543210', email: '', menu: '', instagram: 'https://www.instagram.com/jalsoevent?fqnt=abc%3D%3D' };
@@ -82,6 +82,20 @@ test('contact details are cleaned, checked and sent', () => {
   assert.ok(J.contactText({ ...value, menu: 'Panda ₹1' }).includes('*Menu*\nPanda ₹1'));
   assert.ok(J.whatsappText(make()).includes('Instagram: https://www.instagram.com/jalsoevent'));
   assert.ok(J.sendLink('', 'hi').startsWith('https://wa.me/?text='));
+});
+test('the message names the part of the day', () => {
+  for (const [t, name] of [['05:00', 'Morning'], ['11:45', 'Morning'], ['12:00', 'Evening'], ['17:45', 'Evening'], ['18:00', 'Night'], ['02:00', 'Night']]) assert.equal(J.periodOf(make({ eventTime: t })), name);
+  assert.ok(J.whatsappText(make({ eventTime: '19:00' })).includes('Time: 7:00 pm (Night)'));
+});
+test('cartoons can be added, renamed and hidden', () => {
+  const photo = 'data:image/jpeg;base64,AAAA';
+  J.setCartoons([{ id: 'n1', name: 'Yellow duck', photo, active: true, added: 1 }, { id: 'panda', name: 'Big panda', photo: '', active: true }, { id: 'gorilla', name: 'Gorilla', photo: 'javascript:x', active: false }]);
+  assert.equal(J.costumeNames(make({ costumes: ['panda', 'n1', 'gorilla'] })), 'Big panda, Yellow duck, Gorilla');
+  assert.equal(J.findCartoon('panda').photo, 'images/panda.webp');
+  assert.equal(J.findCartoon('gorilla').photo, 'images/gorilla.webp');
+  const menu = J.contactText(J.CONTACT);
+  assert.ok(menu.includes('Yellow duck') && !menu.includes('Gorilla,'));
+  J.setCartoons([]);
 });
 test('address parts', () => {
   for (const k of ['building', 'area', 'nearby', 'city']) assert.ok(J.validate(make({ [k]: '' }))[k], k);
