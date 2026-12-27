@@ -1,4 +1,10 @@
-// Shared database settings. While this is null the site runs in test mode.
-// To go live, paste the firebaseConfig object from the Firebase console (steps are in README.md).
+// Shared database settings, from the Firebase console. Set this to null to run in test mode.
 // These values are public identifiers, not passwords. firestore.rules is what protects the data.
-window.JALSO_FIREBASE = null;
+window.JALSO_FIREBASE = {
+  apiKey: 'AIzaSyBioPDYzxMMAdpdhGQA3i2kbI_shSWszb4',
+  authDomain: 'jalso-event.firebaseapp.com',
+  projectId: 'jalso-event',
+  storageBucket: 'jalso-event.firebasestorage.app',
+  messagingSenderId: '1043956289833',
+  appId: '1:1043956289833:web:b45d7e0099a15c49b32738'
+};

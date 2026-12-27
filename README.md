@@ -35,8 +35,8 @@ Everyone signed in sees the same list. Customers have no access.
 
 `js/config.js` decides which one runs.
 
-- **Test mode** (`null`, the current setting): logins and bookings stay in one browser. It is for trying the site, not for real customer details.
-- **Live mode:** logins and bookings are in one shared Firebase database, and `firestore.rules` controls who can read them.
+- **Test mode** (`null`): logins and bookings stay in one browser. It is for trying the site, not for real customer details.
+- **Live mode** (the current setting, Firebase project `jalso-event`): logins and bookings are in one shared Firebase database, and `firestore.rules` controls who can read them.
 
 ### Go live
 
