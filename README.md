@@ -60,3 +60,10 @@ The repository owner opens **Settings → Pages**, chooses **Deploy from a branc
 - Change the menu text, prices or contact details: **Edit contact details** on the site. If the menu is empty, customers get the current cartoon list.
 - Run the tests: `node --test`
 - `js/vendor/firebase.js` is the official `firebase` npm package, version 13.5.1, bundled into one file.
+
+## Making a change
+
+1. Work on a new branch and open a pull request into `main`.
+2. The **Validate** check must pass. It runs the tests and checks the website files.
+3. Ajay reviews and approves.
+4. Only then is it merged. The website updates by itself a minute or two later.
