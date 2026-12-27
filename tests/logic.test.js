@@ -26,21 +26,20 @@ test('status follows the clock, but only a person can complete an order', () => 
   assert.equal(J.status(make({ eventTime: '12:00' }), now), 'live');
   assert.equal(J.status(make({ eventTime: '09:00' }), now), 'over');
   assert.equal(J.status(make({ eventTime: '09:00', remainingMethod: 'UPI' }), now), 'over');
-  assert.equal(J.status(make({ eventTime: '09:00', completed: true }), now), 'event-done');
-  assert.equal(J.status(make({ eventTime: '09:00', completed: true, remainingMethod: 'UPI' }), now), 'order-done');
+  assert.equal(J.status(make({ eventTime: '09:00', completed: true, remainingMethod: 'UPI' }), now), 'done');
+  assert.equal(J.status(make({ eventDate: '2020-01-01', remainingMethod: 'UPI' }), now), 'over');
   assert.equal(J.status(make({ eventTime: '09:00', cancelled: true }), now), 'cancelled');
 });
 test('each filter shows the right bookings', () => {
-  const list = [make({ id: 'evening' }), make({ id: 'morning', eventTime: '09:00', completed: true, remainingMethod: 'Cash' }), make({ id: 'unpaid', eventDate: '2026-12-02', completed: true }), make({ id: 'tomorrow', eventDate: '2026-12-28' }),
+  const list = [make({ id: 'evening' }), make({ id: 'morning', eventTime: '09:00', completed: true, remainingMethod: 'Cash' }), make({ id: 'tomorrow', eventDate: '2026-12-28' }),
     make({ id: 'old', eventDate: '2026-12-01' }), make({ id: 'off', cancelled: true }), make({ id: 'overnight', eventDate: '2026-12-26', eventTime: '22:00', duration: 16 })];
   assert.deepEqual(ids(list, 'today'), ['overnight', 'morning', 'evening']);
   assert.deepEqual(ids(list, 'upcoming'), ['evening', 'tomorrow']);
-  assert.deepEqual(ids(list, 'due'), ['old', 'unpaid', 'overnight', 'evening', 'tomorrow']);
+  assert.deepEqual(ids(list, 'due'), ['old', 'overnight', 'evening', 'tomorrow']);
   assert.deepEqual(ids(list, 'over'), ['old']);
-  assert.deepEqual(ids(list, 'event-done'), ['morning', 'unpaid']);
-  assert.deepEqual(ids(list, 'order-done'), ['morning']);
+  assert.deepEqual(ids(list, 'done'), ['morning']);
   assert.deepEqual(ids(list, 'cancelled'), ['off']);
-  assert.equal(ids(list, 'all').length, 7);
+  assert.equal(ids(list, 'all').length, 6);
 });
 test('search matches customer, phone and cartoon', () => {
   assert.equal(J.select([make()], 'all', now, 'test panda').length, 1);
@@ -117,6 +116,7 @@ test('validation', () => {
 });
 test('backup restores good bookings and rejects bad ones', () => {
   assert.deepEqual(J.fromBackup(JSON.parse(JSON.stringify(make()))), make());
+  assert.equal(J.fromBackup(make({ completed: true })).completed, false);
   assert.equal(J.fromBackup({ id: 'x' }), null);
   assert.equal(J.fromBackup(null), null);
 });

@@ -61,7 +61,7 @@
   // Nothing completes by itself: a finished event waits in 'over' until someone completes it.
   function status(b, now) {
     if (b.cancelled) return 'cancelled';
-    if (b.completed) return due(b) > 0 ? 'event-done' : 'order-done';
+    if (b.completed) return 'done';
     if (now < startOf(b)) return 'upcoming';
     if (now < endOf(b)) return 'live';
     return 'over';
@@ -72,8 +72,7 @@
     { id: 'upcoming', name: 'Upcoming', test: (b, now) => status(b, now) === 'upcoming' },
     { id: 'over', name: 'To complete', test: (b, now) => status(b, now) === 'over' },
     { id: 'due', name: 'Remaining payment', test: b => due(b) > 0 },
-    { id: 'event-done', name: 'Completed events', test: (b, now) => /-done$/.test(status(b, now)) },
-    { id: 'order-done', name: 'Completed orders', test: (b, now) => status(b, now) === 'order-done' },
+    { id: 'done', name: 'Completed', test: (b, now) => status(b, now) === 'done' },
     { id: 'cancelled', name: 'Cancelled', test: b => b.cancelled },
     { id: 'all', name: 'All', test: () => true }
   ];
@@ -166,6 +165,7 @@
       files: (Array.isArray(r.files) ? r.files : []).filter(x => x && typeof x.id === 'string').map(x => ({ id: x.id, name: s(x.name), type: s(x.type), kind: s(x.kind) })),
       addedBy: s(r.addedBy)
     };
+    if (due(b) > 0) b.completed = false; // an order is complete only when its payment is recorded
     return Object.keys(validate(b)).length ? null : b;
   }
 
@@ -209,7 +209,7 @@
   const whatsappLink = (b, contact) => sendLink(b.mobile, whatsappText(b, contact));
 
   function toCSV(list, now) {
-    const label = { upcoming: 'Upcoming', live: 'Happening now', over: 'To complete', 'event-done': 'Completed, payment remaining', 'order-done': 'Order completed', cancelled: 'Cancelled' };
+    const label = { upcoming: 'Upcoming', live: 'Happening now', over: 'To complete', done: 'Completed', cancelled: 'Cancelled' };
     const rows = [['Booking date', 'Event date', 'Event time', 'Part of day', 'Duration (hours)', 'Event type', 'Cartoon', 'Building', 'Area', 'Nearby', 'City', 'State', 'Pincode', 'Customer', 'Mobile', 'Other mobile',
       'Total amount', 'Helper', 'Helper charge (not in total)', 'Advance', 'Advance paid by', 'Remaining', 'Remaining paid by', 'Still to collect', 'Refund', 'Refund paid by', 'Payment files', 'Status', 'Added by']];
     list.forEach(b => rows.push([b.bookingDate, b.eventDate, b.eventTime, periodOf(b), b.duration, b.eventType, costumeNames(b), b.building || b.place || '', b.area || '', b.nearby || '', b.city || '', b.state || '', b.pincode || '', b.name, b.mobile, b.otherMobile,

@@ -62,7 +62,7 @@
   }
 
   /* ---------- List ---------- */
-  const TAGS = { upcoming: 'Upcoming', live: 'Happening now', over: 'To complete', 'event-done': 'Completed, payment remaining', 'order-done': 'Order completed', cancelled: 'Cancelled' };
+  const TAGS = { upcoming: 'Upcoming', live: 'Happening now', over: 'To complete', done: 'Order completed', cancelled: 'Cancelled' };
   const KINDS = { advance: 'Advance proof', remaining: 'Payment proof', refund: 'Refund proof' };
 
   function row(b, now) {
@@ -139,8 +139,8 @@
       const next = J.select(bookings, 'upcoming', now)[0];
       return box('No events today', next ? 'Next is ' + next.name + ' on ' + day(J.startOf(next), { weekday: 'long', day: 'numeric', month: 'long' }) + ' at ' + time(J.startOf(next)) + '.' : 'There are no upcoming events either.', add);
     }
-    return box({ upcoming: 'No upcoming events', over: 'Nothing to complete', due: 'No payments remaining', 'event-done': 'No completed events yet', 'order-done': 'No completed orders yet', cancelled: 'No cancelled bookings' }[filter],
-      { upcoming: 'New bookings with a future date show here.', over: 'When an event’s time is over it waits here until you complete the order.', due: 'Every active booking is fully paid.', 'event-done': 'Events show here after you press Complete order.', 'order-done': 'Orders show here once they are completed and fully paid.', cancelled: 'Bookings you cancel show here.' }[filter]);
+    return box({ upcoming: 'No upcoming events', over: 'Nothing to complete', due: 'No payments remaining', done: 'No completed orders yet', cancelled: 'No cancelled bookings' }[filter],
+      { upcoming: 'New bookings with a future date show here.', over: 'When an event’s time is over it waits here until you press Complete order and add the payment details.', due: 'Every active booking is fully paid.', done: 'Orders show here only after you press Complete order and add the payment details.', cancelled: 'Bookings you cancel show here.' }[filter]);
   }
 
   /* ---------- Payment files ---------- */
@@ -214,8 +214,8 @@
     const refund = picks('refund'), asks = !!payOptions.advance;
     $('refundBox').hidden = !asks;
     $('refundAmountWrap').hidden = refund !== 'part';
-    $('methodBox').hidden = asks && (!refund || refund === 'no');
-    $('payFilesWrap').hidden = $('methodBox').hidden || !picks('method') || picks('method') === 'later';
+    $('methodBox').hidden = !!payOptions.paidAlready || (asks && (!refund || refund === 'no'));
+    $('payFilesWrap').hidden = !payOptions.paidAlready && ($('methodBox').hidden || !picks('method') || picks('method') === 'later');
   }
   payForm.addEventListener('input', () => { $('payError').textContent = ''; syncPay(); });
   payForm.addEventListener('submit', async e => {
@@ -251,13 +251,15 @@
     openPay({ title: 'Receive ' + rupees(J.due(b)), text: 'Remaining payment from ' + b.name + '.', ok: 'Save payment', done: 'Payment saved', legend: 'How was it paid?',
       save: a => savePayment(b, { remainingMethod: a.method }, a.files, 'remaining') });
   }
-  async function complete(b) {
+  function complete(b) {
     const owed = J.due(b);
     if (!owed) {
-      if (await ask('Complete this order?', b.name + ' has paid in full.', [{ label: 'Complete order', value: true, style: 'red' }, { label: 'Go back', value: null }])) patch(b.id, { completed: true }, 'Order completed');
+      const parts = [b.advance > 0 && 'advance ' + rupees(b.advance) + ' by ' + b.advanceMethod, J.remaining(b) > 0 && 'remaining ' + rupees(J.remaining(b)) + ' by ' + b.remainingMethod].filter(Boolean);
+      openPay({ title: 'Complete this order?', text: b.name + ' has paid in full: ' + parts.join(', ') + '.', ok: 'Complete order', done: 'Order completed', legend: '', paidAlready: true,
+        save: a => savePayment(b, { completed: true }, a.files, 'remaining') });
       return;
     }
-    openPay({ title: 'Complete this order?', text: b.name + ' has ' + rupees(owed) + ' remaining.', ok: 'Complete order', done: 'Order completed', legend: 'How was the remaining ' + rupees(owed) + ' paid?', later: 'Not paid yet',
+    openPay({ title: 'Complete this order?', text: b.name + ' has ' + rupees(owed) + ' remaining. Add the payment details to complete the order.', ok: 'Complete order', done: 'Order completed', legend: 'How was the remaining ' + rupees(owed) + ' paid?',
       save: a => savePayment(b, { completed: true, remainingMethod: a.method }, a.files, 'remaining') });
   }
   async function cancel(b) {
@@ -440,6 +442,8 @@
       const id = editing || store.newId();
       const added = await upload(id, b.advance > 0 ? f.proof.files : [], 'advance');
       if (added.length) b.files = ((old && old.files) || []).concat(added);
+      // If the payment is removed from a completed order, the order opens again.
+      if (old && old.completed && J.due(Object.assign({}, old, b)) > 0) b.completed = false;
       if (editing) { await store.updateBooking(id, b); saved = Object.assign({}, old, b); }
       else { saved = Object.assign({ id, cancelled: false, completed: false, refundAmount: 0, refundMethod: '', files: [], addedBy: me.name }, b); await store.addBooking(saved); }
     } catch (err) { $('formError').textContent = err.friendly ? err.message : 'Not saved. Try again.'; return; }
@@ -449,7 +453,7 @@
     const now = new Date();
     if (!J.select([saved], filter, now, $('search').value, range()).length) {
       $('search').value = ''; setRange('', '');
-      filter = ['today', 'upcoming', 'over', 'cancelled', 'event-done'].find(x => J.select([saved], x, now).length) || 'all';
+      filter = ['today', 'upcoming', 'over', 'cancelled', 'done'].find(x => J.select([saved], x, now).length) || 'all';
       render();
     }
     toast('Booking saved');

@@ -55,8 +55,7 @@ input,select,textarea{width:100%;border:1px solid #8d8996;border-radius:8px;back
 .muted{color:var(--muted)}
 .tag{display:inline-block;font-size:.875rem;font-weight:600;border-radius:4px;padding:1px 8px;background:var(--soft);margin-bottom:4px}
 .tag.live{background:var(--gold)}
-.tag.order-done{background:#dcf2e4;color:var(--green)}
-.tag.event-done{background:#fbe3e1;color:var(--maroon)}
+.tag.done{background:#dcf2e4;color:var(--green)}
 .tag.cancelled{background:#e3e1e8;color:var(--muted)}
 .booking.is-cancelled .pics,.booking.is-cancelled h3{opacity:.5}
 .money dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:0 12px;font-variant-numeric:tabular-nums}
