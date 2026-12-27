@@ -23,26 +23,31 @@
 
   // The helper charge is only recorded. It is not part of the total or the remaining amount.
   const remaining = b => b.total - b.advance;
+  // What the customer has handed over so far. This is the most that can be refunded.
+  const paid = b => (b.remainingMethod ? b.total : b.advance);
   // What is still to be collected: nothing once received, or if the order is cancelled.
   const due = b => (b.cancelled || b.remainingMethod ? 0 : Math.max(0, remaining(b)));
 
+  // Nothing completes by itself: a finished event waits in 'over' until someone completes it.
   function status(b, now) {
     if (b.cancelled) return 'cancelled';
+    if (b.completed) return due(b) > 0 ? 'event-done' : 'order-done';
     if (now < startOf(b)) return 'upcoming';
     if (now < endOf(b)) return 'live';
-    return due(b) > 0 ? 'event-done' : 'order-done';
+    return 'over';
   }
 
   const FILTERS = [
     { id: 'today', name: 'Today', test: (b, now) => !b.cancelled && (b.eventDate === dateKey(now) || status(b, now) === 'live') },
     { id: 'upcoming', name: 'Upcoming', test: (b, now) => status(b, now) === 'upcoming' },
+    { id: 'over', name: 'To complete', test: (b, now) => status(b, now) === 'over' },
     { id: 'due', name: 'Remaining payment', test: b => due(b) > 0 },
     { id: 'event-done', name: 'Completed events', test: (b, now) => /-done$/.test(status(b, now)) },
     { id: 'order-done', name: 'Completed orders', test: (b, now) => status(b, now) === 'order-done' },
     { id: 'cancelled', name: 'Cancelled', test: b => b.cancelled },
     { id: 'all', name: 'All', test: () => true }
   ];
-  const OLDEST_FIRST = ['today', 'upcoming', 'due'];
+  const OLDEST_FIRST = ['today', 'upcoming', 'over', 'due'];
 
   // range: { by: 'eventDate' or 'bookingDate', from, to }. Empty ends are open.
   const inRange = (b, r) => !r || ((!r.from || b[r.by] >= r.from) && (!r.to || b[r.by] <= r.to));
@@ -53,9 +58,17 @@
     const dir = OLDEST_FIRST.includes(filterId) ? 1 : -1;
     return list.filter(b => {
       if (!f.test(b, now) || !inRange(b, range)) return false;
-      const text = [b.name, b.mobile, b.otherMobile, b.place, b.eventType, costumeNames(b)].join(' ').toLowerCase();
+      const text = [b.name, b.mobile, b.otherMobile, addressText(b), b.eventType, costumeNames(b)].join(' ').toLowerCase();
       return words.every(w => text.includes(w));
     }).sort((a, b) => dir * (startOf(a) - startOf(b)));
+  }
+
+  const ADDRESS = ['building', 'area', 'nearby', 'city', 'state', 'pincode'];
+  // Bookings made before the address was split keep it in one field called place.
+  function addressText(b, forMap) {
+    const near = b.nearby && !forMap ? (/^(near|opp|behind|beside|next)/i.test(b.nearby) ? b.nearby : 'near ' + b.nearby) : '';
+    const last = [b.state, b.pincode].filter(Boolean).join(' ');
+    return [b.building, b.area, near, b.city, last].filter(Boolean).join(', ') || b.place || '';
   }
 
   const costumeNames = b => b.costumes.map(id => (COSTUMES.find(c => c.id === id) || { name: id }).name).join(', ');
@@ -86,7 +99,13 @@
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(b.eventTime || '')) e.eventTime = 'Choose the event time.';
     if (!(b.duration > 0 && b.duration <= 72)) e.duration = 'Enter the hours, for example 2 or 2.5.';
     if (!b.eventType) e.eventType = 'Choose or add an event type.';
-    if (!b.place) e.place = 'Enter the event address.';
+    if (!b.place) {
+      if (!b.building) e.building = 'Enter the building or apartment number.';
+      if (!b.area) e.area = 'Enter the area.';
+      if (!b.nearby) e.nearby = 'Enter a nearby place.';
+      if (!b.city) e.city = 'Enter the city.';
+    }
+    if (b.pincode && !/^[1-9]\d{5}$/.test(b.pincode)) e.pincode = 'Pincode must be 6 digits, or leave it empty.';
     if (!Array.isArray(b.costumes) || !b.costumes.length) e.costumes = 'Choose at least one cartoon.';
     if (!b.name) e.name = 'Enter the customer name.';
     if (mobileProblem(b.mobile)) e.mobile = mobileProblem(b.mobile);
@@ -95,6 +114,7 @@
     if (b.helper && !isMoney(b.helperCharge)) e.helperCharge = 'Enter the helper charge, or 0 if it is free.';
     if (!isMoney(b.advance)) e.advance = 'Enter the advance, or 0 if none was paid.';
     else if (!e.total && b.advance > b.total) e.advance = 'The advance is more than the total amount.';
+    if (!e.advance && b.cancelled && b.refundAmount > paid(b)) e.advance = 'The refund is more than the customer paid.';
     if (b.advance > 0 && !METHODS.includes(b.advanceMethod)) e.advanceMethod = 'Choose how the advance was paid.';
     return e;
   }
@@ -106,11 +126,15 @@
     const b = {
       id: String(r.id), bookingDate: s(r.bookingDate), eventDate: s(r.eventDate), eventTime: s(r.eventTime),
       duration: r.duration, eventType: s(r.eventType), place: s(r.place),
+      building: s(r.building), area: s(r.area), nearby: s(r.nearby), city: s(r.city), state: s(r.state), pincode: s(r.pincode),
       costumes: Array.isArray(r.costumes) ? r.costumes.filter(x => typeof x === 'string') : [],
       name: s(r.name), mobile: s(r.mobile), otherMobile: s(r.otherMobile), total: r.total,
       helper: r.helper === true, helperCharge: r.helper === true ? r.helperCharge : 0, advance: r.advance,
       advanceMethod: s(r.advanceMethod), remainingMethod: METHODS.includes(r.remainingMethod) ? r.remainingMethod : '',
-      cancelled: r.cancelled === true, addedBy: s(r.addedBy)
+      cancelled: r.cancelled === true, completed: r.completed === true && r.cancelled !== true,
+      refundAmount: isMoney(r.refundAmount) ? r.refundAmount : 0, refundMethod: METHODS.includes(r.refundMethod) ? r.refundMethod : '',
+      files: (Array.isArray(r.files) ? r.files : []).filter(x => x && typeof x.id === 'string').map(x => ({ id: x.id, name: s(x.name), type: s(x.type), kind: s(x.kind) })),
+      addedBy: s(r.addedBy)
     };
     return Object.keys(validate(b)).length ? null : b;
   }
@@ -124,7 +148,7 @@
       '*Jalso Event, Surat*', 'Hello ' + b.name + ', here are your booking details.', '',
       'Event: ' + b.eventType, 'Date: ' + s.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
       'Time: ' + s.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }),
-      'Duration: ' + b.duration + (b.duration === 1 ? ' hour' : ' hours'), 'Cartoon: ' + costumeNames(b), 'Place: ' + b.place, '',
+      'Duration: ' + b.duration + (b.duration === 1 ? ' hour' : ' hours'), 'Cartoon: ' + costumeNames(b), 'Place: ' + addressText(b), '',
       'Total amount: ' + rs(b.total), 'Advance paid: ' + rs(b.advance) + (b.advance ? ' (' + b.advanceMethod + ')' : ''),
       left > 0 && b.remainingMethod ? 'Remaining paid: ' + rs(left) + ' (' + b.remainingMethod + ')' : '*Remaining amount: ' + rs(left) + '*', '',
       'For any change, call ' + BUSINESS_PHONE + '. Thank you!'
@@ -133,11 +157,11 @@
   const whatsappLink = b => 'https://wa.me/91' + b.mobile + '?text=' + encodeURIComponent(whatsappText(b));
 
   function toCSV(list, now) {
-    const label = { upcoming: 'Upcoming', live: 'Happening now', 'event-done': 'Event completed', 'order-done': 'Order completed', cancelled: 'Cancelled' };
-    const rows = [['Booking date', 'Event date', 'Event time', 'Duration (hours)', 'Event type', 'Cartoon', 'Address', 'Customer', 'Mobile', 'Other mobile',
-      'Total amount', 'Helper', 'Helper charge (not in total)', 'Advance', 'Advance paid by', 'Remaining', 'Remaining paid by', 'Still to collect', 'Status', 'Added by']];
-    list.forEach(b => rows.push([b.bookingDate, b.eventDate, b.eventTime, b.duration, b.eventType, costumeNames(b), b.place, b.name, b.mobile, b.otherMobile,
-      b.total, b.helper ? 'Yes' : 'No', b.helper ? b.helperCharge : 0, b.advance, b.advanceMethod, remaining(b), b.remainingMethod, due(b), label[status(b, now)], b.addedBy || '']));
+    const label = { upcoming: 'Upcoming', live: 'Happening now', over: 'To complete', 'event-done': 'Completed, payment remaining', 'order-done': 'Order completed', cancelled: 'Cancelled' };
+    const rows = [['Booking date', 'Event date', 'Event time', 'Duration (hours)', 'Event type', 'Cartoon', 'Building', 'Area', 'Nearby', 'City', 'State', 'Pincode', 'Customer', 'Mobile', 'Other mobile',
+      'Total amount', 'Helper', 'Helper charge (not in total)', 'Advance', 'Advance paid by', 'Remaining', 'Remaining paid by', 'Still to collect', 'Refund', 'Refund paid by', 'Payment files', 'Status', 'Added by']];
+    list.forEach(b => rows.push([b.bookingDate, b.eventDate, b.eventTime, b.duration, b.eventType, costumeNames(b), b.building || b.place || '', b.area || '', b.nearby || '', b.city || '', b.state || '', b.pincode || '', b.name, b.mobile, b.otherMobile,
+      b.total, b.helper ? 'Yes' : 'No', b.helper ? b.helperCharge : 0, b.advance, b.advanceMethod, remaining(b), b.remainingMethod, due(b), b.refundAmount || 0, b.refundMethod || '', (b.files || []).length, label[status(b, now)], b.addedBy || '']));
     const cell = v => {
       let t = String(v);
       if (typeof v === 'string' && /^[=+\-@\t\r]/.test(t)) t = "'" + t; // stop Excel running text as a formula
@@ -146,6 +170,6 @@
     return '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n');
   }
 
-  const api = { COSTUMES, EVENT_TYPES, METHODS, FILTERS, dateKey, startOf, endOf, mobileProblem, whatsappText, whatsappLink, remaining, due, status, select, costumeNames, cleanMobile, validate, fromBackup, toCSV };
+  const api = { COSTUMES, EVENT_TYPES, METHODS, FILTERS, ADDRESS, addressText, dateKey, startOf, endOf, mobileProblem, whatsappText, whatsappLink, remaining, paid, due, status, select, costumeNames, cleanMobile, validate, fromBackup, toCSV };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Jalso = api;
 })(this);

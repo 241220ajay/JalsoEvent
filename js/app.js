@@ -61,7 +61,8 @@
   }
 
   /* ---------- List ---------- */
-  const TAGS = { upcoming: 'Upcoming', live: 'Happening now', 'event-done': 'Event completed', 'order-done': 'Order completed', cancelled: 'Cancelled' };
+  const TAGS = { upcoming: 'Upcoming', live: 'Happening now', over: 'To complete', 'event-done': 'Completed, payment remaining', 'order-done': 'Order completed', cancelled: 'Cancelled' };
+  const KINDS = { advance: 'Advance proof', remaining: 'Payment proof', refund: 'Refund proof' };
 
   function row(b, now) {
     const st = J.status(b, now), start = J.startOf(b), left = J.remaining(b), owed = J.due(b);
@@ -78,22 +79,27 @@
         el('span', { className: 'tag ' + st }, TAGS[st]),
         el('h3', {}, b.name),
         el('p', {}, J.costumeNames(b) + ' for ' + b.eventType),
-        el('p', { className: 'muted' }, b.place),
+        el('p', { className: 'muted' }, J.addressText(b)),
         el('p', {},
           el('a', { href: 'tel:+91' + b.mobile }, phone(b.mobile)),
           b.otherMobile && el('a', { href: 'tel:+91' + b.otherMobile }, phone(b.otherMobile)),
-          el('a', { href: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(b.place), target: '_blank', rel: 'noopener noreferrer' }, 'Open map')),
-        el('p', { className: 'muted' }, 'Booked on ' + day(new Date(b.bookingDate + 'T00:00:00'), { day: 'numeric', month: 'short', year: 'numeric' }) + (b.addedBy ? ' by ' + b.addedBy : ''))),
+          el('a', { href: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(J.addressText(b, true)), target: '_blank', rel: 'noopener noreferrer' }, 'Open map')),
+        el('p', { className: 'muted' }, 'Booked on ' + day(new Date(b.bookingDate + 'T00:00:00'), { day: 'numeric', month: 'short', year: 'numeric' }) + (b.addedBy ? ' by ' + b.addedBy : '')),
+        (b.files || []).length > 0 && el('p', { className: 'files' }, b.files.map((x, i) => el('button', { type: 'button', title: x.name, onclick: () => viewFile(x) }, (KINDS[x.kind] || 'File') + (b.files.filter(y => y.kind === x.kind).length > 1 ? ' ' + (b.files.slice(0, i).filter(y => y.kind === x.kind).length + 1) : ''))))),
       el('div', { className: 'money' }, el('dl', {},
         el('dt', {}, 'Total'), el('dd', {}, rupees(b.total)),
         el('dt', {}, b.advance ? 'Advance, ' + b.advanceMethod : 'Advance'), el('dd', {}, rupees(b.advance)),
         el('dt', { className: 'last' }, lastLabel), el('dd', { className: 'last' + (owed ? ' owed' : '') }, rupees(left)),
-        b.helper && [el('dt', {}, 'Helper charge, separate'), el('dd', {}, rupees(b.helperCharge))])),
+        b.helper && [el('dt', {}, 'Helper charge, separate'), el('dd', {}, rupees(b.helperCharge))],
+        b.cancelled && J.paid(b) > 0 && [el('dt', {}, !b.refundAmount ? 'No refund' : b.refundMethod ? 'Refunded by ' + b.refundMethod : 'Refund to give'), el('dd', { className: b.refundAmount && !b.refundMethod ? 'owed' : '' }, rupees(b.refundAmount || 0))])),
       el('div', { className: 'acts' },
-        owed > 0 && act('Receive ' + rupees(owed), () => receive(b), 'red'),
+        !b.cancelled && !b.completed && b.eventDate <= J.dateKey(now) && act('Complete order', () => complete(b), 'red'),
+        b.cancelled && b.refundAmount > 0 && !b.refundMethod && act('Give refund ' + rupees(b.refundAmount), () => giveRefund(b), 'red'),
+        owed > 0 && act('Receive ' + rupees(owed), () => receive(b), b.completed ? 'red' : 'gold'),
         !b.cancelled && el('a', { className: 'btn wa', href: J.whatsappLink(b), target: '_blank', rel: 'noopener noreferrer' }, 'Share on WhatsApp'),
         act('Edit', () => openForm(b)),
-        b.cancelled ? act('Undo cancel', () => patch(b.id, { cancelled: false }, 'Booking is active again')) : act('Cancel booking', () => cancel(b)),
+        b.completed && act('Undo complete', () => patch(b.id, { completed: false }, 'Order is open again')),
+        b.cancelled ? act('Undo cancel', () => undoCancel(b)) : !b.completed && act('Cancel booking', () => cancel(b)),
         b.cancelled && isAdmin() && act('Delete', () => remove(b))));
   }
 
@@ -104,6 +110,8 @@
     const sum = list => list.reduce((t, b) => t + J.due(b), 0);
     $('dayTitle').textContent = day(now, { weekday: 'long', day: 'numeric', month: 'long' });
     $('daySummary').textContent = today.length ? plural(today.length, 'event') + ' today, ' + (sum(today) ? rupees(sum(today)) + ' to collect' : 'all payments received') : 'No events today';
+    const waiting = J.select(bookings, 'over', now).length;
+    if (waiting) $('daySummary').textContent += ', ' + plural(waiting, 'order') + ' to complete';
 
     const box = $('filters');
     if (!box.children.length) J.FILTERS.forEach(x => box.append(el('button', { type: 'button', onclick: () => { filter = x.id; if (x.id === 'today') setRange('', ''); render(); } }, x.name, el('b', {}))));
@@ -129,22 +137,149 @@
       const next = J.select(bookings, 'upcoming', now)[0];
       return box('No events today', next ? 'Next is ' + next.name + ' on ' + day(J.startOf(next), { weekday: 'long', day: 'numeric', month: 'long' }) + ' at ' + time(J.startOf(next)) + '.' : 'There are no upcoming events either.', add);
     }
-    return box({ upcoming: 'No upcoming events', due: 'No payments remaining', 'event-done': 'No completed events yet', 'order-done': 'No completed orders yet', cancelled: 'No cancelled bookings' }[filter],
-      { upcoming: 'New bookings with a future date show here.', due: 'Every active booking is fully paid.', 'event-done': 'Events move here when their time is over.', 'order-done': 'Orders move here when the event is over and fully paid.', cancelled: 'Bookings you cancel show here.' }[filter]);
+    return box({ upcoming: 'No upcoming events', over: 'Nothing to complete', due: 'No payments remaining', 'event-done': 'No completed events yet', 'order-done': 'No completed orders yet', cancelled: 'No cancelled bookings' }[filter],
+      { upcoming: 'New bookings with a future date show here.', over: 'When an event’s time is over it waits here until you complete the order.', due: 'Every active booking is fully paid.', 'event-done': 'Events show here after you press Complete order.', 'order-done': 'Orders show here once they are completed and fully paid.', cancelled: 'Bookings you cancel show here.' }[filter]);
   }
 
-  async function receive(b) {
-    const m = await ask('Receive ' + rupees(J.due(b)), 'How did ' + b.name + ' pay the remaining amount?', J.METHODS.map(x => ({ label: x, value: x, style: 'gold' })).concat({ label: 'Not yet', value: null }));
-    if (m) patch(b.id, { remainingMethod: m }, 'Payment received by ' + m);
+  /* ---------- Payment files ---------- */
+  const FILE_TYPES = { pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
+  const friendly = text => Object.assign(new Error(text), { friendly: true });
+  const asDataURL = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob); });
+
+  // Photos become a smaller JPG, so they load fast and fit the free database. Other files are kept as they are.
+  async function prepare(file) {
+    const ext = file.name.split('.').pop().toLowerCase();
+    if (FILE_TYPES[ext]) {
+      if (file.size > 700 * 1024) throw friendly(file.name + ' is too big. PDF and Word files can be up to 700 KB. A screenshot of it will also work.');
+      return { type: FILE_TYPES[ext], data: 'data:' + FILE_TYPES[ext] + ';base64,' + (await asDataURL(file)).split(',')[1] };
+    }
+    if (!['jpg', 'jpeg', 'png'].includes(ext)) throw friendly(file.name + ' cannot be added. Use JPG, PNG, PDF or Word.');
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image(); img.src = url;
+      try { await img.decode(); } catch (e) { throw friendly(file.name + ' could not be opened. Choose another picture.'); }
+      let size = 1600;
+      for (;;) {
+        const scale = Math.min(1, size / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = el('canvas', { width: Math.max(1, Math.round(img.naturalWidth * scale)), height: Math.max(1, Math.round(img.naturalHeight * scale)) });
+        const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+        const data = c.toDataURL('image/jpeg', 0.8);
+        if (data.length < 500000 || size < 500) return { type: 'image/jpeg', data };
+        size *= 0.75;
+      }
+    } finally { URL.revokeObjectURL(url); }
+  }
+  async function upload(bookingId, files, kind) {
+    if (files.length > 5) throw friendly('Add up to 5 files at a time.');
+    const ready = [];
+    for (const file of files) ready.push(Object.assign({ id: store.newId(), name: file.name.slice(0, 100) }, await prepare(file)));
+    for (const x of ready) await store.addFile({ id: x.id, bookingId, type: x.type, data: x.data });
+    return ready.map(x => ({ id: x.id, name: x.name, type: x.type, kind }));
+  }
+  async function viewFile(x) {
+    let file;
+    if (!(await run(async () => { file = await store.getFile(x.id); if (!file) throw friendly('This file is not available on this device.'); }))) return;
+    if (file.type === 'image/jpeg') { $('viewerTitle').textContent = KINDS[x.kind]; $('viewerImg').src = file.data; $('viewer').showModal(); return; }
+    const bytes = Uint8Array.from(atob(file.data.split(',')[1]), c => c.charCodeAt(0));
+    download(x.name, file.type, bytes);
+  }
+  $('closeViewer').onclick = () => $('viewer').close();
+  $('viewer').addEventListener('close', () => $('viewerImg').removeAttribute('src'));
+
+  /* ---------- Payments, completing and cancelling ---------- */
+  const payForm = $('payForm'), P = payForm.elements;
+  let paySave = null, payBusy = false, payOptions = null;
+  const choice = (name, value, label) => el('label', {}, el('input', { type: 'radio', name, value }), el('span', {}, label));
+  const picks = name => { const x = payForm.querySelector('[name=' + name + ']:checked'); return x ? x.value : ''; };
+
+  // o: { title, text, ok, advance (asks about a refund), legend, later (label for "not yet"), save(answer) }
+  function openPay(o) {
+    payForm.reset(); payOptions = o; paySave = o.save;
+    $('payTitle').textContent = o.title; $('payText').textContent = o.text; $('payOk').textContent = o.ok; $('payError').textContent = '';
+    $('methodLegend').textContent = o.legend;
+    $('refundLegend').textContent = 'Does the ' + o.what + ' need a refund?';
+    $('refundChoices').replaceChildren(...(o.advance ? [choice('refund', 'no', 'No refund'), choice('refund', 'full', 'Yes, full ' + o.what + ' ' + rupees(o.advance)), choice('refund', 'part', 'Yes, part of it')] : []));
+    $('methodChoices').replaceChildren(...J.METHODS.map(m => choice('method', m, m)), ...(o.later ? [choice('method', 'later', o.later)] : []));
+    syncPay();
+    $('pay').showModal();
+  }
+  function syncPay() {
+    const refund = picks('refund'), asks = !!payOptions.advance;
+    $('refundBox').hidden = !asks;
+    $('refundAmountWrap').hidden = refund !== 'part';
+    $('methodBox').hidden = asks && (!refund || refund === 'no');
+    $('payFilesWrap').hidden = $('methodBox').hidden || !picks('method') || picks('method') === 'later';
+  }
+  payForm.addEventListener('input', () => { $('payError').textContent = ''; syncPay(); });
+  payForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (payBusy) return;
+    const o = payOptions, refund = picks('refund'), bad = text => { $('payError').textContent = text; };
+    let amount = 0;
+    if (o.advance) {
+      if (!refund) return bad('Choose if a refund is needed.');
+      amount = refund === 'full' ? o.advance : refund === 'part' ? Number(P.refundAmount.value) : 0;
+      if (refund === 'part' && !(amount > 0 && amount <= o.advance)) return bad('Enter a refund from ₹1 to ' + rupees(o.advance) + '.');
+    }
+    const asked = !$('methodBox').hidden, method = picks('method');
+    if (asked && !method) return bad('Choose how it was paid.');
+    payBusy = true; $('payOk').disabled = true;
+    try {
+      await paySave({ amount, method: asked && method !== 'later' ? method : '', files: $('payFilesWrap').hidden ? [] : P.files.files });
+      $('pay').close(); notice(''); toast(o.done);
+    } catch (err) { bad(err.friendly ? err.message : 'Not saved. Try again.'); }
+    finally { payBusy = false; $('payOk').disabled = false; }
+  });
+  $('payClose').onclick = () => { if (!payBusy) $('pay').close(); };
+  $('pay').addEventListener('cancel', e => { if (payBusy) e.preventDefault(); });
+
+  async function savePayment(b, changes, files, kind) {
+    const added = await upload(b.id, files, kind);
+    const now = bookings.find(x => x.id === b.id) || b;
+    if (added.length) changes.files = (now.files || []).concat(added);
+    await store.updateBooking(b.id, changes);
+  }
+
+  function receive(b) {
+    openPay({ title: 'Receive ' + rupees(J.due(b)), text: 'Remaining payment from ' + b.name + '.', ok: 'Save payment', done: 'Payment saved', legend: 'How was it paid?',
+      save: a => savePayment(b, { remainingMethod: a.method }, a.files, 'remaining') });
+  }
+  async function complete(b) {
+    const owed = J.due(b);
+    if (!owed) {
+      if (await ask('Complete this order?', b.name + ' has paid in full.', [{ label: 'Complete order', value: true, style: 'red' }, { label: 'Go back', value: null }])) patch(b.id, { completed: true }, 'Order completed');
+      return;
+    }
+    openPay({ title: 'Complete this order?', text: b.name + ' has ' + rupees(owed) + ' remaining.', ok: 'Complete order', done: 'Order completed', legend: 'How was the remaining ' + rupees(owed) + ' paid?', later: 'Not paid yet',
+      save: a => savePayment(b, { completed: true, remainingMethod: a.method }, a.files, 'remaining') });
   }
   async function cancel(b) {
-    const ok = await ask('Cancel this booking?', b.name + ', ' + day(J.startOf(b), { day: 'numeric', month: 'long' }) + '.' + (b.advance ? ' An advance of ' + rupees(b.advance) + ' was paid.' : '') + ' You can undo this from the Cancelled list.',
-      [{ label: 'Cancel booking', value: true, style: 'red' }, { label: 'Keep booking', value: null }]);
-    if (ok) patch(b.id, { cancelled: true }, 'Booking cancelled');
+    const text = b.name + ', ' + day(J.startOf(b), { day: 'numeric', month: 'long' }) + '. You can undo this from the Cancelled list.';
+    if (!J.paid(b)) {
+      if (await ask('Cancel this booking?', text + ' Nothing was paid.', [{ label: 'Cancel booking', value: true, style: 'red' }, { label: 'Keep booking', value: null }])) patch(b.id, { cancelled: true, refundAmount: 0, refundMethod: '' }, 'Booking cancelled');
+      return;
+    }
+    openPay({ title: 'Cancel this booking?', text, ok: 'Cancel booking', done: 'Booking cancelled', advance: J.paid(b), what: b.remainingMethod && J.remaining(b) > 0 ? 'payment' : 'advance', legend: 'How was the refund paid?', later: 'Not given yet',
+      save: a => savePayment(b, { cancelled: true, refundAmount: a.amount, refundMethod: a.method }, a.files, 'refund') });
+  }
+  function giveRefund(b) {
+    openPay({ title: 'Give refund ' + rupees(b.refundAmount), text: 'Refund to ' + b.name + '.', ok: 'Save refund', done: 'Refund saved', legend: 'How was the refund paid?',
+      save: a => savePayment(b, { refundMethod: a.method }, a.files, 'refund') });
+  }
+  async function undoCancel(b) {
+    const back = { cancelled: false, refundAmount: 0, refundMethod: '' };
+    if (b.refundMethod) {
+      // The refunded money has left, so it can no longer count as advance.
+      const left = J.paid(b) - b.refundAmount;
+      if (!(await ask('Make this booking active again?', rupees(b.refundAmount) + ' was already refunded, so the paid amount will change from ' + rupees(J.paid(b)) + ' to ' + rupees(left) + '.', [{ label: 'Make active', value: true, style: 'red' }, { label: 'Go back', value: null }]))) return;
+      back.advance = left; back.remainingMethod = '';
+      back.advanceMethod = left ? b.advanceMethod || b.remainingMethod : '';
+    }
+    patch(b.id, back, 'Booking is active again');
   }
   async function remove(b) {
     const ok = await ask('Delete this booking for good?', 'The record for ' + b.name + ' will be removed. This cannot be undone.', [{ label: 'Delete', value: true, style: 'red' }, { label: 'Keep it', value: null }]);
-    if (ok) run(() => store.deleteBooking(b.id), 'Booking deleted');
+    if (ok) run(() => store.deleteBooking(b.id, (b.files || []).map(x => x.id)), 'Booking deleted');
   }
 
   /* ---------- Form ---------- */
@@ -185,7 +320,8 @@
     const advance = f.advance.value.trim() === '' ? 0 : Number(f.advance.value);
     return {
       bookingDate: f.bookingDate.value, eventDate: f.eventDate.value, eventTime: getTime(), duration: num(f.duration.value),
-      eventType: (f.eventType.value === ADD ? f.newType.value : f.eventType.value).trim(), place: f.place.value.trim(),
+      eventType: (f.eventType.value === ADD ? f.newType.value : f.eventType.value).trim(), place: '',
+      building: f.building.value.trim(), area: f.area.value.trim(), nearby: f.nearby.value.trim(), city: f.city.value.trim(), state: f.state.value.trim(), pincode: f.pincode.value.replace(/\s/g, ''),
       costumes: [...form.querySelectorAll('[name=costumes]:checked')].map(x => x.value),
       name: f.name.value.trim(), mobile: J.cleanMobile(f.mobile.value), otherMobile: J.cleanMobile(f.otherMobile.value),
       total: num(f.total.value), helper, helperCharge: helper ? num(f.helperCharge.value) : 0,
@@ -197,6 +333,7 @@
     const b = read();
     $('newTypeWrap').hidden = f.eventType.value !== ADD;
     $('helperWrap').hidden = !b.helper;
+    $('proofWrap').hidden = !(b.advance > 0);
     const total = b.total || 0, adv = b.advance || 0;
     let when = '';
     if (b.eventTime) {
@@ -235,7 +372,9 @@
     options(f.eventType, [['', 'Choose']].concat(types.map(t => [t, t]), [[ADD, 'Add new type']]));
     const v = b || { bookingDate: J.dateKey(new Date()), costumes: [], helper: false };
     durationChoices(v.duration); setTime(v.eventTime || '');
-    ['bookingDate', 'eventDate', 'duration', 'eventType', 'place', 'name', 'mobile', 'otherMobile', 'total', 'advance', 'advanceMethod', 'remainingMethod'].forEach(k => { f[k].value = v[k] == null ? '' : v[k]; });
+    ['bookingDate', 'eventDate', 'duration', 'eventType', 'building', 'area', 'nearby', 'city', 'state', 'pincode', 'name', 'mobile', 'otherMobile', 'total', 'advance', 'advanceMethod', 'remainingMethod'].forEach(k => { f[k].value = v[k] == null ? '' : v[k]; });
+    if (b && b.place && !b.building) f.building.value = b.place;
+    ['area', 'city'].forEach((k, i) => $(['areas', 'cities'][i]).replaceChildren(...[...new Set(bookings.map(x => x[k]).filter(Boolean))].map(value => el('option', { value }))));
     f.helperCharge.value = v.helper ? v.helperCharge : '';
     f.helper.value = v.helper ? 'yes' : 'no';
     form.querySelectorAll('[name=costumes]').forEach(x => { x.checked = v.costumes.includes(x.value); });
@@ -247,7 +386,7 @@
   }
 
   async function closeForm() {
-    if (JSON.stringify(read()) !== savedForm) {
+    if (JSON.stringify(read()) !== savedForm || f.proof.files.length) {
       const ok = await ask('Close without saving?', 'The details you entered will be lost.', [{ label: 'Close without saving', value: true, style: 'red' }, { label: 'Keep editing', value: null }]);
       if (!ok) return;
     }
@@ -267,15 +406,18 @@
   });
   form.addEventListener('submit', async e => {
     e.preventDefault();
-    const b = read(), errors = J.validate(b);
+    const old = bookings.find(x => x.id === editing), b = read(), errors = J.validate(Object.assign({}, old, b));
     showErrors(errors);
     if (Object.keys(errors).length) return;
     const btn = form.querySelector('[type=submit]');
     btn.disabled = true; $('formError').textContent = 'Saving';
     let saved;
     try {
-      if (editing) { await store.updateBooking(editing, b); saved = Object.assign({}, bookings.find(x => x.id === editing), b); }
-      else { saved = Object.assign({ id: store.newId(), cancelled: false, addedBy: me.name }, b); await store.addBooking(saved); }
+      const id = editing || store.newId();
+      const added = await upload(id, b.advance > 0 ? f.proof.files : [], 'advance');
+      if (added.length) b.files = ((old && old.files) || []).concat(added);
+      if (editing) { await store.updateBooking(id, b); saved = Object.assign({}, old, b); }
+      else { saved = Object.assign({ id, cancelled: false, completed: false, refundAmount: 0, refundMethod: '', files: [], addedBy: me.name }, b); await store.addBooking(saved); }
     } catch (err) { $('formError').textContent = err.friendly ? err.message : 'Not saved. Try again.'; return; }
     finally { btn.disabled = false; }
     $('formError').textContent = '';
@@ -283,7 +425,7 @@
     const now = new Date();
     if (!J.select([saved], filter, now, $('search').value, range()).length) {
       $('search').value = ''; setRange('', '');
-      filter = ['today', 'upcoming', 'cancelled', 'event-done'].find(x => J.select([saved], x, now).length) || 'all';
+      filter = ['today', 'upcoming', 'over', 'cancelled', 'event-done'].find(x => J.select([saved], x, now).length) || 'all';
       render();
     }
     toast('Booking saved');

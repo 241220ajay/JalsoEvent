@@ -17,7 +17,8 @@ service cloud.firestore {
     function goodBooking(b, id) {
       return b.id == id && b.name is string && b.mobile is string && b.mobile.matches('^[6-9][0-9]{9}$') && b.eventDate is string && b.eventTime is string
         && b.duration is number && b.total is number && b.advance is number && b.helperCharge is number
-        && b.costumes is list && b.cancelled is bool;
+        && b.costumes is list && b.cancelled is bool && b.completed is bool
+        && b.refundAmount is number && b.files is list;
     }
 
     match /users/{uid} {
@@ -27,6 +28,17 @@ service cloud.firestore {
         || (request.auth != null && request.auth.uid == uid && request.auth.token.email == ownerEmail()));
       // An admin cannot change their own record, so there is always one working admin.
       allow update: if isAdmin() && request.auth.uid != uid && goodUser(request.resource.data);
+    }
+
+    // Payment screenshots and documents. They cannot be changed after they are added.
+    match /files/{id} {
+      allow read: if isActive();
+      allow create: if isActive() && request.resource.data.keys().hasOnly(['id', 'bookingId', 'type', 'data'])
+        && request.resource.data.id == id && request.resource.data.bookingId is string
+        && request.resource.data.data is string && request.resource.data.data.size() <= 1000000
+        && request.resource.data.type in ['image/jpeg', 'application/pdf', 'application/msword',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+      allow delete: if isAdmin();
     }
 
     match /bookings/{id} {

@@ -6,6 +6,9 @@ Booking log for Jalso Event, Surat. It is a plain website with no build step: op
 
 - Logs each booking: booking date, event date, time and duration, event type (you can add your own), cartoon, address, customer, two mobile numbers, total, helper charge, advance, and how each payment was made.
 - Works out the remaining amount: **total − advance**. The helper charge is recorded separately and is in neither figure.
+- Orders are completed only by a person, who records how the remaining amount was paid.
+- Cancelling asks whether the advance is refunded: none, all or part.
+- Payment proof can be added as JPG, PNG, PDF or Word. Pictures are shrunk to a JPG of about 350 KB or less. PDF and Word files can be up to 700 KB.
 - Filters by event date or booking date.
 - Opens WhatsApp with the booking details ready to send to the customer.
 - Opens on today's events.
@@ -14,9 +17,10 @@ Booking log for Jalso Event, Surat. It is a plain website with no build step: op
 | --- | --- |
 | Today | Events today, or still running from yesterday |
 | Upcoming | Events that have not started |
+| To complete | Events whose time is over but nobody has completed yet |
 | Remaining payment | Active bookings with money still to collect |
-| Completed events | Events whose time is over, paid or not |
-| Completed orders | Events that are over and fully paid |
+| Completed events | Orders someone completed, paid or not |
+| Completed orders | Orders completed and fully paid |
 | Cancelled | Cancelled bookings, which can be brought back or deleted |
 
 ## Logins

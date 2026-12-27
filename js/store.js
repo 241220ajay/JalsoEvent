@@ -14,7 +14,7 @@
 
   /* ---------- Test mode ---------- */
   function testStore() {
-    const BOOKINGS = 'jalso-event-bookings', USERS = 'jalso-event-test-users', SESSION = 'jalso-event-test-session';
+    const FILE = 'jalso-event-test-file-', BOOKINGS = 'jalso-event-bookings', USERS = 'jalso-event-test-users', SESSION = 'jalso-event-test-session';
     let me = null, onSession, onBookings, onUsers;
 
     function readList(key) {
@@ -77,7 +77,15 @@
       watchBookings(cb) { onBookings = cb; cb(readList(BOOKINGS)); return () => { onBookings = null; }; },
       async addBooking(b) { change(l => l.concat(b)); },
       async updateBooking(id, c) { change(l => l.map(b => (b.id === id ? Object.assign({}, b, c) : b))); },
-      async deleteBooking(id) { change(l => l.filter(b => b.id !== id)); },
+      async deleteBooking(id, fileIds) {
+        change(l => l.filter(b => b.id !== id));
+        (fileIds || []).forEach(x => localStorage.removeItem(FILE + x));
+      },
+      async addFile(file) {
+        try { localStorage.setItem(FILE + file.id, JSON.stringify(file)); }
+        catch (e) { throw fail('Not saved. Test mode has room for only a few files in this browser.'); }
+      },
+      async getFile(id) { const raw = localStorage.getItem(FILE + id); return raw ? JSON.parse(raw) : null; },
       async restore(list) { change(l => { const m = new Map(l.map(b => [b.id, b])); list.forEach(b => m.set(b.id, b)); return [...m.values()]; }); },
       watchUsers(cb) { onUsers = cb; cb(readList(USERS).map(publicUser)); return () => { onUsers = null; }; },
       async addUser(u) { await create(u); },
@@ -96,9 +104,9 @@
     };
     const nice = e => (e && e.friendly ? e : fail(MESSAGES[e && e.code] || 'Something went wrong (' + ((e && e.code) || 'unknown') + '). Try again.'));
     // Firestore waits silently when offline, so stop waiting and say so.
-    async function send(p) {
+    async function send(p, wait) {
       let t;
-      const slow = new Promise((_, no) => { t = setTimeout(() => no(fail('No reply from the database yet. Check the internet and look at the list before saving again.')), 15000); });
+      const slow = new Promise((_, no) => { t = setTimeout(() => no(fail('No reply from the database yet. Check the internet and look at the list before saving again.')), wait || 15000); });
       try { return await Promise.race([p, slow]); } catch (e) { throw nice(e); } finally { clearTimeout(t); }
     }
     const list = snap => snap.docs.map(d => Object.assign({}, d.data(), { id: d.id }));
@@ -149,7 +157,13 @@
       watchBookings: (cb, onError) => F.onSnapshot(F.collection(db, 'bookings'), s => cb(list(s)), e => onError(nice(e))),
       addBooking: b => send(F.setDoc(booking(b.id), b)),
       updateBooking: (id, c) => send(F.updateDoc(booking(id), c)),
-      deleteBooking: id => send(F.deleteDoc(booking(id))),
+      async deleteBooking(id, fileIds) {
+        await send(F.deleteDoc(booking(id)));
+        for (const x of fileIds || []) await send(F.deleteDoc(F.doc(db, 'files', x)));
+      },
+      // Kept in Firestore because Firebase file storage needs the paid plan. Loaded only when opened.
+      addFile: file => send(F.setDoc(F.doc(db, 'files', file.id), file), 90000),
+      async getFile(id) { const s = await send(F.getDoc(F.doc(db, 'files', id)), 60000); return s.exists() ? s.data() : null; },
       async restore(items) {
         for (let i = 0; i < items.length; i += 400) {
           const batch = F.writeBatch(db);

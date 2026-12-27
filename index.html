@@ -63,7 +63,7 @@
 </main>
 
 <footer class="wrap foot" id="dataTools">
-  <p>Download a backup regularly and keep it private. It holds customer details.</p>
+  <p>Download a backup regularly and keep it private. It holds customer details. Payment files are not included in the backup.</p>
   <div class="foot-btns">
     <button class="btn plain" id="backupBtn" type="button">Download backup</button>
     <button class="btn plain" id="restoreBtn" type="button">Restore backup</button>
@@ -122,8 +122,20 @@
               </div>
             </div>
           </div>
-          <label data-field="place" class="full">Event place (address)<textarea name="place" rows="2" maxlength="400"></textarea></label>
         </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Event address</legend>
+        <div class="grid">
+          <label data-field="building">Building or apartment number<input name="building" maxlength="120" autocomplete="off"></label>
+          <label data-field="area">Area<input name="area" maxlength="120" list="areas" autocomplete="off"></label>
+          <label data-field="nearby">Nearby<input name="nearby" maxlength="120" placeholder="For example, City Garden" autocomplete="off"></label>
+          <label data-field="city">City<input name="city" maxlength="120" list="cities" autocomplete="off"></label>
+          <label data-field="state">State (optional)<input name="state" maxlength="120" autocomplete="off"></label>
+          <label data-field="pincode">Pincode (optional)<input name="pincode" maxlength="120" inputmode="numeric" autocomplete="off"></label>
+        </div>
+        <datalist id="areas"></datalist><datalist id="cities"></datalist>
       </fieldset>
 
       <fieldset>
@@ -149,6 +161,7 @@
           <label data-field="helperCharge" id="helperWrap" class="full" hidden>Helper charge (₹), kept separate from the total<input type="number" name="helperCharge" min="0" step="1" inputmode="numeric"></label>
           <label data-field="advance">Advance amount (₹)<input type="number" name="advance" min="0" step="1" inputmode="numeric"></label>
           <label data-field="advanceMethod">Advance paid by<select name="advanceMethod"></select></label>
+          <label class="full" id="proofWrap">Advance payment proof (optional)<input type="file" name="proof" multiple accept=".jpg,.jpeg,.png,.pdf,.doc,.docx"><span class="hint">Screenshot, JPG, PNG, PDF or Word file</span></label>
           <div class="sum full" aria-live="polite"><span id="sumText"></span><strong id="sumValue"></strong></div>
           <label data-field="remainingMethod" class="full">Remaining payment<select name="remainingMethod"></select></label>
         </div>
@@ -159,6 +172,30 @@
       <button type="submit" class="btn red">Save booking</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="pay" class="ask" aria-labelledby="payTitle">
+  <form id="payForm" novalidate>
+    <h2 id="payTitle"></h2>
+    <p id="payText"></p>
+    <fieldset id="refundBox">
+      <legend id="refundLegend"></legend>
+      <div class="stack" id="refundChoices"></div>
+      <label id="refundAmountWrap">Refund amount (₹)<input type="number" name="refundAmount" min="1" step="1" inputmode="numeric"></label>
+    </fieldset>
+    <fieldset id="methodBox">
+      <legend id="methodLegend"></legend>
+      <div class="stack" id="methodChoices"></div>
+    </fieldset>
+    <label id="payFilesWrap">Payment proof (optional)<input type="file" name="files" multiple accept=".jpg,.jpeg,.png,.pdf,.doc,.docx"><span class="hint">Screenshot, JPG, PNG, PDF or Word file</span></label>
+    <p id="payError" class="err" role="alert"></p>
+    <div class="ask-btns"><button type="submit" class="btn red" id="payOk"></button><button type="button" class="btn plain" id="payClose">Go back</button></div>
+  </form>
+</dialog>
+
+<dialog id="viewer" class="viewer" aria-labelledby="viewerTitle">
+  <div class="sheet-head"><h2 id="viewerTitle"></h2><button type="button" class="btn plain" id="closeViewer">Close</button></div>
+  <img id="viewerImg" alt="Payment proof">
 </dialog>
 
 <dialog id="ask" class="ask" aria-labelledby="askTitle">

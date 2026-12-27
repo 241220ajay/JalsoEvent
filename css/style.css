@@ -125,6 +125,21 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 #timeText{color:var(--red);margin-left:6px}
 .hint{display:block;color:var(--muted);font-size:.925rem}
 
+.files{display:flex;flex-wrap:wrap;gap:0 16px}
+.files button{border:0;background:none;padding:4px 0;color:var(--maroon);font-weight:600;text-decoration:underline;cursor:pointer}
+.tag.over{background:var(--maroon);color:#fff}
+#pay{max-height:94dvh;overflow-y:auto}
+#pay fieldset{margin:20px 0 0}
+#pay legend{font-size:1.1rem;margin-bottom:6px}
+#pay form>label,#refundAmountWrap{display:block;font-weight:600;margin-top:16px}
+#pay label input:not([type=radio]){margin-top:4px;font-weight:400}
+#payError{margin-top:12px}
+.stack label{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.stack input{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--maroon)}
+.hint{font-weight:400}
+.viewer{border-radius:16px;overflow:hidden;max-width:min(900px,96vw)}
+.viewer img{display:block;max-width:100%;max-height:78dvh;margin:auto}
+
 .testbar{background:var(--gold);padding:8px 20px;text-align:center;font-weight:600}
 .loading{padding:80px 20px;text-align:center;color:var(--muted)}
 .login-page{padding:40px 20px 60px;min-height:80vh}
