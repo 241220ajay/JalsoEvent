@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0a0b0c">
+<title>Jalso Event bookings</title>
+<link rel="icon" href="images/icon.png">
+<link rel="apple-touch-icon" href="images/icon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<p class="testbar" id="testBar" hidden>Test mode: logins and bookings are saved only in this browser. Use sample details, not real customers.</p>
+<p class="loading" id="loading">Loading</p>
+
+<main class="login-page" id="loginPage" hidden>
+  <img src="images/logo.webp" width="480" height="480" alt="Jalso Event, Surat">
+  <form id="login" novalidate>
+    <h1 id="loginTitle"></h1>
+    <p id="loginHelp" class="muted"></p>
+    <label id="loginNameWrap" hidden>Your name<input name="name" maxlength="60" autocomplete="name"></label>
+    <label>Email<input type="email" name="email" autocomplete="username"></label>
+    <label>Password<input type="password" name="password"></label>
+    <p id="loginError" class="err" role="alert"></p>
+    <p id="loginInfo" role="status"></p>
+    <button class="btn red" id="loginBtn" type="submit">Sign in</button>
+    <button class="btn plain" id="forgotBtn" type="button">Forgot password</button>
+  </form>
+  <p class="login-insta"><a id="loginInsta" target="_blank" rel="noopener noreferrer"></a></p>
+</main>
+
+<div id="app" hidden>
+<header class="top">
+  <div class="wrap top-in">
+    <img class="logo" src="images/logo.webp" width="480" height="480" alt="Jalso Event, Surat">
+    <div class="top-text">
+      <h1 id="dayTitle"></h1>
+      <p id="daySummary"></p>
+    </div>
+    <div class="top-acts">
+      <button class="btn gold" id="newBtn" type="button">New booking</button>
+      <div class="account"><span id="who"></span><button type="button" id="cartoonsBtn">Cartoons</button><button type="button" id="usersBtn">Users</button><button type="button" id="langBtn">Language</button><button type="button" id="signOutBtn">Sign out</button></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="notice" id="storageNotice" role="alert" hidden></p>
+  <div class="filters" id="filters" role="group" aria-label="Show bookings"></div>
+  <div class="tools">
+    <input type="search" id="search" placeholder="Search name, mobile, place or cartoon" aria-label="Search bookings">
+    <p id="listSummary" aria-live="polite"></p>
+  </div>
+  <div class="dates" role="group" aria-label="Filter by date">
+    <label>Filter by<select id="dateBy"><option value="eventDate">Event date</option><option value="bookingDate">Booking date</option></select></label>
+    <label>From<input type="date" id="dateFrom"></label>
+    <label>To<input type="date" id="dateTo"></label>
+    <button type="button" class="btn plain" id="weekBtn">Next 7 days</button>
+    <button type="button" class="btn plain" id="monthBtn">This month</button>
+    <button type="button" class="btn plain" id="clearDates" hidden>Clear dates</button>
+  </div>
+  <div id="list"></div>
+</main>
+
+<section class="contact" aria-labelledby="contactTitle">
+  <div class="wrap contact-in">
+    <div>
+      <h2 id="contactTitle">Contact</h2>
+      <dl id="contactList"></dl>
+      <button class="btn line" id="editContact" type="button">Edit contact details</button>
+    </div>
+    <div class="send">
+      <h3>Send these details on WhatsApp</h3>
+      <label>Mobile number<input type="tel" id="sendTo" inputmode="tel" autocomplete="off" aria-describedby="sendHint"></label>
+      <p id="sendHint">Leave it empty to choose a contact in WhatsApp.</p>
+      <p id="sendError" role="alert"></p>
+      <a class="btn gold" id="sendContact" target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
+    </div>
+  </div>
+</section>
+
+<footer class="wrap foot" id="dataTools">
+  <p>Download a backup regularly and keep it private. It holds customer details. Payment files are not included in the backup.</p>
+  <div class="foot-btns">
+    <button class="btn plain" id="backupBtn" type="button">Download backup</button>
+    <button class="btn plain" id="restoreBtn" type="button">Restore backup</button>
+    <button class="btn plain" id="csvBtn" type="button">Download for Excel</button>
+    <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+  </div>
+</footer>
+</div>
+
+<dialog id="usersDialog" class="sheet users" aria-labelledby="usersTitle">
+  <div class="sheet-head"><h2 id="usersTitle">Users</h2><button type="button" class="btn plain" id="closeUsers">Close</button></div>
+  <div class="sheet-body">
+    <ul id="userList"></ul>
+    <form id="userForm" novalidate>
+      <h3>Add a user</h3>
+      <div class="grid">
+        <label>Name<input name="name" maxlength="60" autocomplete="off"></label>
+        <label>Email<input type="email" name="email" autocomplete="off"></label>
+        <label>Password (8 or more characters)<input type="password" name="password" autocomplete="new-password"></label>
+        <label>Role<select name="role"><option value="staff">Staff: log and edit bookings</option><option value="admin">Admin: also users, backup, delete</option></select></label>
+      </div>
+      <p id="userError" class="err" role="alert"></p>
+      <button type="submit" class="btn red">Add user</button>
+    </form>
+  </div>
+</dialog>
+
+<dialog id="formDialog" class="sheet" aria-labelledby="formTitle">
+  <form id="form" novalidate>
+    <div class="sheet-head">
+      <h2 id="formTitle">New booking</h2>
+      <button type="button" class="btn plain" id="closeForm">Close</button>
+    </div>
+    <div class="sheet-body">
+      <fieldset>
+        <legend>Cartoon</legend>
+        <div class="costumes" id="costumes" data-field="costumes"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Event</legend>
+        <div class="grid">
+          <label data-field="bookingDate">Booking date<input type="date" name="bookingDate"></label>
+          <label data-field="eventType">Event type<select name="eventType"></select></label>
+          <label data-field="newType" id="newTypeWrap" class="full" hidden>New event type<input name="newType" maxlength="40" placeholder="For example, School function"></label>
+          <label data-field="eventDate">Event date<input type="date" name="eventDate"></label>
+          <label data-field="duration">Duration<select name="duration"></select></label>
+          <div data-field="eventTime" class="field full">
+            <span>Event time <b id="timeText"></b></span>
+            <div class="time">
+              <div class="choice periods" id="periods" role="radiogroup" aria-label="Part of the day"></div>
+              <div class="choice hours" id="hours" role="radiogroup" aria-label="Hour" hidden></div>
+              <div class="choice" id="minutes" role="radiogroup" aria-label="Minutes" hidden></div>
+            </div>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Event address</legend>
+        <div class="grid">
+          <label data-field="building">Building or apartment number<input name="building" maxlength="120" autocomplete="off"></label>
+          <label data-field="area">Area<input name="area" maxlength="120" list="areas" autocomplete="off"></label>
+          <label data-field="nearby">Nearby (optional)<input name="nearby" maxlength="120" placeholder="For example, City Garden" autocomplete="off"></label>
+          <label data-field="city">City<input name="city" maxlength="120" list="cities" autocomplete="off"></label>
+          <label data-field="state">State (optional)<input name="state" maxlength="120" autocomplete="off"></label>
+          <label data-field="pincode">Pincode (optional)<input name="pincode" maxlength="120" inputmode="numeric" autocomplete="off"></label>
+        </div>
+        <datalist id="areas"></datalist><datalist id="cities"></datalist>
+      </fieldset>
+
+      <fieldset>
+        <legend>Customer</legend>
+        <div class="grid">
+          <label data-field="name" class="full">Customer name<input name="name" maxlength="80" autocomplete="off"></label>
+          <label data-field="mobile">Mobile number<input type="tel" name="mobile" inputmode="tel" autocomplete="off"><span class="hint" id="mobileHint"></span></label>
+          <label data-field="otherMobile">Other mobile (optional)<input type="tel" name="otherMobile" inputmode="tel" autocomplete="off"><span class="hint" id="otherMobileHint"></span></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Payment</legend>
+        <div class="grid">
+          <label data-field="total">Total amount (₹)<input type="number" name="total" min="0" step="1" inputmode="numeric"></label>
+          <div data-field="helper" class="field">
+            <span id="helperLabel">Do you need a helper?</span>
+            <div class="choice" role="radiogroup" aria-labelledby="helperLabel">
+              <label><input type="radio" name="helper" value="no" checked><span>No</span></label>
+              <label><input type="radio" name="helper" value="yes"><span>Yes</span></label>
+            </div>
+          </div>
+          <label data-field="helperCharge" id="helperWrap" class="full" hidden>Helper charge (₹), kept separate from the total<input type="number" name="helperCharge" min="0" step="1" inputmode="numeric"></label>
+          <label data-field="advance">Advance amount (₹)<input type="number" name="advance" min="0" step="1" inputmode="numeric"></label>
+          <label data-field="advanceMethod">Advance paid by<select name="advanceMethod"></select></label>
+          <label class="full" id="proofWrap">Advance payment proof (optional)<input type="file" name="proof" multiple accept=".jpg,.jpeg,.png,.pdf,.doc,.docx"><span class="hint">Screenshot, JPG, PNG, PDF or Word file</span></label>
+          <div class="sum full" aria-live="polite"><span id="sumText"></span><strong id="sumValue"></strong></div>
+          <label data-field="remainingMethod" class="full">Remaining payment<select name="remainingMethod"></select></label>
+        </div>
+      </fieldset>
+    </div>
+    <div class="sheet-foot">
+      <p id="formError" role="alert"></p>
+      <button type="submit" class="btn red">Save booking</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="cartoonsDialog" class="sheet users" aria-labelledby="cartoonsTitle">
+  <div class="sheet-head"><h2 id="cartoonsTitle">Cartoons</h2><button type="button" class="btn plain" id="closeCartoons">Close</button></div>
+  <div class="sheet-body">
+    <form id="cartoonForm" novalidate>
+      <h3 id="cartoonFormTitle">Add a cartoon</h3>
+      <div class="cartoon-edit">
+        <img id="cartoonPreview" alt="Photo preview" hidden>
+        <div>
+          <label>Name<input name="name" maxlength="40" autocomplete="off"></label>
+          <label>Photo<input type="file" name="photo" accept="image/*"><span class="hint">A standing photo works best. It is cropped to fit.</span></label>
+        </div>
+      </div>
+      <p id="cartoonError" class="err" role="alert"></p>
+      <div class="ask-btns"><button type="submit" class="btn red" id="cartoonOk">Add cartoon</button><button type="button" class="btn plain" id="cartoonStop" hidden>Stop editing</button></div>
+    </form>
+    <ul id="cartoonList"></ul>
+  </div>
+</dialog>
+
+<dialog id="contactDialog" class="ask" aria-labelledby="contactFormTitle">
+  <form id="contactForm" novalidate>
+    <h2 id="contactFormTitle">Contact details</h2>
+    <label>Name<input name="name" maxlength="80" autocomplete="off"></label>
+    <label>Contact numbers<input name="phones" maxlength="80" inputmode="tel" autocomplete="off"><span class="hint">Put a comma between two numbers</span></label>
+    <label>Email (optional)<input type="email" name="email" maxlength="120" autocomplete="off"></label>
+    <label>Menu (optional)<textarea name="menu" rows="5" maxlength="2000"></textarea><span class="hint">Leave it empty to send the list of cartoons</span></label>
+    <label>Instagram ID<input name="instagram" maxlength="200" autocomplete="off"></label>
+    <p id="contactError" class="err" role="alert"></p>
+    <div class="ask-btns"><button type="submit" class="btn red">Save details</button><button type="button" class="btn plain" id="closeContact">Go back</button></div>
+  </form>
+</dialog>
+
+<dialog id="pay" class="ask" aria-labelledby="payTitle">
+  <form id="payForm" novalidate>
+    <h2 id="payTitle"></h2>
+    <p id="payText"></p>
+    <fieldset id="refundBox">
+      <legend id="refundLegend"></legend>
+      <div class="stack" id="refundChoices"></div>
+      <label id="refundAmountWrap">Refund amount (₹)<input type="number" name="refundAmount" min="1" step="1" inputmode="numeric"></label>
+    </fieldset>
+    <fieldset id="methodBox">
+      <legend id="methodLegend"></legend>
+      <div class="stack" id="methodChoices"></div>
+    </fieldset>
+    <label id="payFilesWrap">Payment proof (optional)<input type="file" name="files" multiple accept=".jpg,.jpeg,.png,.pdf,.doc,.docx"><span class="hint">Screenshot, JPG, PNG, PDF or Word file</span></label>
+    <p id="payError" class="err" role="alert"></p>
+    <div class="ask-btns"><button type="submit" class="btn red" id="payOk"></button><button type="button" class="btn plain" id="payClose">Go back</button></div>
+  </form>
+</dialog>
+
+<dialog id="langDialog" class="ask" aria-labelledby="langTitle">
+  <form id="langForm">
+    <h2 id="langTitle">Language</h2>
+    <p class="muted">The website language changes for every user.</p>
+    <fieldset>
+      <legend>Website</legend>
+      <div class="choice"><label><input type="radio" name="site" value="en"><span lang="en">English</span></label><label><input type="radio" name="site" value="gu"><span lang="gu">ગુજરાતી</span></label></div>
+    </fieldset>
+    <fieldset>
+      <legend>WhatsApp messages to customers</legend>
+      <div class="choice"><label><input type="radio" name="messages" value="en"><span lang="en">English</span></label><label><input type="radio" name="messages" value="gu"><span lang="gu">ગુજરાતી</span></label></div>
+    </fieldset>
+    <p id="langError" class="err" role="alert"></p>
+    <div class="ask-btns"><button type="submit" class="btn red">Save language</button><button type="button" class="btn plain" id="closeLang">Go back</button></div>
+  </form>
+</dialog>
+
+<dialog id="viewer" class="viewer" aria-labelledby="viewerTitle">
+  <div class="sheet-head"><h2 id="viewerTitle"></h2><button type="button" class="btn plain" id="closeViewer">Close</button></div>
+  <img id="viewerImg" alt="Payment proof">
+</dialog>
+
+<dialog id="ask" class="ask" aria-labelledby="askTitle">
+  <h2 id="askTitle"></h2>
+  <p id="askText"></p>
+  <div id="askBtns" class="ask-btns"></div>
+</dialog>
+<div id="toast" class="toast" role="status"></div>
+
+<script src="js/i18n.js"></script>
+<script src="js/logic.js"></script>
+<script src="js/config.js"></script>
+<script src="js/store.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

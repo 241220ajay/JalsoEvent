@@ -1,0 +1,76 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    // In the Firebase console, replace this with the owner's email in small letters.
+    // Create that login in Authentication BEFORE publishing these rules.
+    function ownerEmail() { return 'OWNER-EMAIL-HERE'; }
+
+    function myPath() { return /databases/$(db)/documents/users/$(request.auth.uid); }
+    function isActive() { return request.auth != null && exists(myPath()) && get(myPath()).data.active == true; }
+    function isAdmin() { return isActive() && get(myPath()).data.role == 'admin'; }
+
+    function goodUser(u) {
+      return u.keys().hasOnly(['name', 'email', 'role', 'active']) && u.keys().hasAll(['name', 'email', 'role', 'active'])
+        && u.name is string && u.email is string && u.role in ['admin', 'staff'] && u.active is bool;
+    }
+    function goodBooking(b, id) {
+      return b.id == id && b.name is string && b.mobile is string && b.mobile.matches('^[6-9][0-9]{9}$') && b.eventDate is string && b.eventTime is string
+        && b.duration is number && b.total is number && b.advance is number && b.helperCharge is number
+        && b.costumes is list && b.cancelled is bool && b.completed is bool
+        && b.refundAmount is number && b.files is list;
+    }
+
+    match /users/{uid} {
+      allow get: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if goodUser(request.resource.data) && (isAdmin()
+        || (request.auth != null && request.auth.uid == uid && request.auth.token.email == ownerEmail()));
+      // An admin cannot change their own record, so there is always one working admin.
+      allow update: if isAdmin() && request.auth.uid != uid && goodUser(request.resource.data);
+    }
+
+    // Cartoons the admin added or changed. They are hidden, never deleted, so old bookings keep their names.
+    match /cartoons/{id} {
+      allow read: if isActive();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['id', 'name', 'photo', 'active', 'added'])
+        && request.resource.data.id == id && request.resource.data.name is string && request.resource.data.name.size() <= 40
+        && request.resource.data.photo is string && request.resource.data.photo.size() <= 200000
+        && request.resource.data.active is bool && request.resource.data.added is number;
+    }
+
+    // The contact details shown on the site and sent to customers.
+    match /settings/contact {
+      allow read: if isActive();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['name', 'phones', 'email', 'menu', 'instagram'])
+        && request.resource.data.keys().hasAll(['name', 'phones', 'email', 'menu', 'instagram'])
+        && request.resource.data.name is string && request.resource.data.phones is string && request.resource.data.email is string
+        && request.resource.data.menu is string && request.resource.data.menu.size() <= 2000 && request.resource.data.instagram is string;
+    }
+
+    match /settings/language {
+      allow read: if isActive();
+      allow create, update: if isAdmin() && request.resource.data.keys().hasOnly(['site', 'messages'])
+        && request.resource.data.site in ['en', 'gu'] && request.resource.data.messages in ['en', 'gu'];
+    }
+
+    // Payment screenshots and documents. They cannot be changed after they are added.
+    match /files/{id} {
+      allow read: if isActive();
+      allow create: if isActive() && request.resource.data.keys().hasOnly(['id', 'bookingId', 'type', 'data'])
+        && request.resource.data.id == id && request.resource.data.bookingId is string
+        && request.resource.data.data is string && request.resource.data.data.size() <= 1000000
+        && request.resource.data.type in ['image/jpeg', 'application/pdf', 'application/msword',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+      allow delete: if isAdmin();
+    }
+
+    match /bookings/{id} {
+      allow read: if isActive();
+      allow create, update: if isActive() && goodBooking(request.resource.data, id);
+      allow delete: if isAdmin();
+    }
+  }
+}
