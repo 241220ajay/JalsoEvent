@@ -71,6 +71,18 @@ test('a time after midnight belongs to the night of the event date', () => {
   assert.equal(J.select([b], 'today', new Date('2026-12-28T00:30:00')).length, 1);
   assert.match(J.whatsappText(b), /Date: Sunday,? 27 December 2026\nTime: 1:00 am \(after midnight, 28 December\)/);
 });
+test('contact details are cleaned, checked and sent', () => {
+  const raw = { name: ' Hardik Vora ', phones: '+91 83471 31966, 9876543210', email: '', menu: '', instagram: 'https://www.instagram.com/jalsoevent?fqnt=abc%3D%3D' };
+  const { value, error } = J.checkContact(raw);
+  assert.equal(error, '');
+  assert.deepEqual(value, { name: 'Hardik Vora', phones: '8347131966, 9876543210', email: '', menu: '', instagram: 'jalsoevent' });
+  assert.ok(J.checkContact({ ...raw, phones: '12345' }).error && J.checkContact({ ...raw, email: 'x' }).error && J.checkContact({ ...raw, instagram: 'a b' }).error);
+  const text = J.contactText(value);
+  assert.ok(text.includes('Contact: Hardik Vora, 83471 31966, 98765 43210') && text.includes('Gorilla, Panda') && !text.includes('Email'));
+  assert.ok(J.contactText({ ...value, menu: 'Panda ₹1' }).includes('*Menu*\nPanda ₹1'));
+  assert.ok(J.whatsappText(make()).includes('Instagram: https://www.instagram.com/jalsoevent'));
+  assert.ok(J.sendLink('', 'hi').startsWith('https://wa.me/?text='));
+});
 test('address parts', () => {
   for (const k of ['building', 'area', 'nearby', 'city']) assert.ok(J.validate(make({ [k]: '' }))[k], k);
   assert.deepEqual(J.validate(make({ state: '', pincode: '' })), {});

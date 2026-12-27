@@ -13,7 +13,8 @@
     { id: 'horned-monster', name: 'Horned monster' }
   ];
   const EVENT_TYPES = ['Birthday', 'Wedding', 'Baby shower', 'Shop opening'];
-  const BUSINESS_PHONE = '83471 31966';
+  // Shown until an admin saves other details on the site.
+  const CONTACT = { name: 'Hardik Vora', phones: '8347131966', email: '', menu: '', instagram: 'jalsoevent' };
   const METHODS = ['Cash', 'UPI', 'Bank transfer'];
 
   const pad = n => String(n).padStart(2, '0');
@@ -152,8 +153,30 @@
     return Object.keys(validate(b)).length ? null : b;
   }
 
+  /* ---------- Contact details ---------- */
+  const phoneList = v => String(v || '').split(/[,\n;/]+/).map(x => x.trim()).filter(Boolean).map(cleanMobile);
+  const showPhone = m => m.slice(0, 5) + ' ' + m.slice(5);
+  // Accepts a profile link, @name or name, and drops tracking codes from links.
+  const cleanInstagram = v => String(v || '').trim().replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, '').replace(/^@/, '').replace(/[/?#].*$/, '');
+  const instagramLink = id => 'https://www.instagram.com/' + id;
+  const cartoonList = () => COSTUMES.map(c => c.name).join(', ');
+
+  function checkContact(c) {
+    const phones = phoneList(c.phones);
+    const value = { name: c.name.trim(), phones: phones.join(', '), email: c.email.trim(), menu: c.menu.trim(), instagram: cleanInstagram(c.instagram) };
+    const wrong = phones.map(mobileProblem).find(Boolean);
+    const error = !value.name ? 'Enter the contact name.' : !phones.length ? 'Enter a contact number.' : wrong ? wrong
+      : value.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.email) ? 'Enter a full email address, or leave it empty.'
+      : value.instagram && !/^[A-Za-z0-9._]{1,30}$/.test(value.instagram) ? 'Enter the Instagram ID, for example jalsoevent.' : '';
+    return { value, error };
+  }
+  const contactLines = c => ['Contact: ' + c.name + ', ' + phoneList(c.phones).map(showPhone).join(', '), c.email && 'Email: ' + c.email, c.instagram && 'Instagram: ' + instagramLink(c.instagram)].filter(Boolean);
+  const contactText = c => ['*Jalso Event, Surat*', ''].concat(contactLines(c), '', c.menu ? '*Menu*\n' + c.menu : '*Our cartoons*\n' + cartoonList()).join('\n');
+  // Without a number, WhatsApp asks who to send it to.
+  const sendLink = (mobile, text) => 'https://wa.me/' + (mobile ? '91' + mobile : '') + '?text=' + encodeURIComponent(text);
+
   // The message for the customer. The helper charge is left out because it is not in the total.
-  function whatsappText(b) {
+  function whatsappText(b, contact) {
     const rs = n => '₹' + n.toLocaleString('en-IN');
     const s = startOf(b);
     const left = remaining(b);
@@ -164,10 +187,10 @@
       'Duration: ' + b.duration + (b.duration === 1 ? ' hour' : ' hours'), 'Cartoon: ' + costumeNames(b), 'Place: ' + addressText(b), '',
       'Total amount: ' + rs(b.total), 'Advance paid: ' + rs(b.advance) + (b.advance ? ' (' + b.advanceMethod + ')' : ''),
       left > 0 && b.remainingMethod ? 'Remaining paid: ' + rs(left) + ' (' + b.remainingMethod + ')' : '*Remaining amount: ' + rs(left) + '*', '',
-      'For any change, call ' + BUSINESS_PHONE + '. Thank you!'
-    ].join('\n');
+      'For any change, please contact us.'
+    ].concat(contactLines(contact || CONTACT), '', 'Thank you!').join('\n');
   }
-  const whatsappLink = b => 'https://wa.me/91' + b.mobile + '?text=' + encodeURIComponent(whatsappText(b));
+  const whatsappLink = (b, contact) => sendLink(b.mobile, whatsappText(b, contact));
 
   function toCSV(list, now) {
     const label = { upcoming: 'Upcoming', live: 'Happening now', over: 'To complete', 'event-done': 'Completed, payment remaining', 'order-done': 'Order completed', cancelled: 'Cancelled' };
@@ -183,6 +206,6 @@
     return '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n');
   }
 
-  const api = { COSTUMES, EVENT_TYPES, METHODS, FILTERS, PERIODS, eventDay, afterMidnight, ADDRESS, addressText, dateKey, startOf, endOf, mobileProblem, whatsappText, whatsappLink, remaining, paid, due, status, select, costumeNames, cleanMobile, validate, fromBackup, toCSV };
+  const api = { COSTUMES, EVENT_TYPES, METHODS, FILTERS, PERIODS, eventDay, afterMidnight, ADDRESS, addressText, dateKey, startOf, endOf, mobileProblem, CONTACT, phoneList, showPhone, instagramLink, cartoonList, checkContact, contactText, sendLink, whatsappText, whatsappLink, remaining, paid, due, status, select, costumeNames, cleanMobile, validate, fromBackup, toCSV };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Jalso = api;
 })(this);

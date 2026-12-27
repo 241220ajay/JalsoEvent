@@ -27,6 +27,7 @@
     <button class="btn red" id="loginBtn" type="submit">Sign in</button>
     <button class="btn plain" id="forgotBtn" type="button">Forgot password</button>
   </form>
+  <p class="login-insta"><a id="loginInsta" target="_blank" rel="noopener noreferrer"></a></p>
 </main>
 
 <div id="app" hidden>
@@ -61,6 +62,23 @@
   </div>
   <div id="list"></div>
 </main>
+
+<section class="contact" aria-labelledby="contactTitle">
+  <div class="wrap contact-in">
+    <div>
+      <h2 id="contactTitle">Contact</h2>
+      <dl id="contactList"></dl>
+      <button class="btn line" id="editContact" type="button">Edit contact details</button>
+    </div>
+    <div class="send">
+      <h3>Send these details on WhatsApp</h3>
+      <label>Mobile number<input type="tel" id="sendTo" inputmode="tel" autocomplete="off" aria-describedby="sendHint"></label>
+      <p id="sendHint">Leave it empty to choose a contact in WhatsApp.</p>
+      <p id="sendError" role="alert"></p>
+      <a class="btn gold" id="sendContact" target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
+    </div>
+  </div>
+</section>
 
 <footer class="wrap foot" id="dataTools">
   <p>Download a backup regularly and keep it private. It holds customer details. Payment files are not included in the backup.</p>
@@ -168,6 +186,19 @@
       <p id="formError" role="alert"></p>
       <button type="submit" class="btn red">Save booking</button>
     </div>
+  </form>
+</dialog>
+
+<dialog id="contactDialog" class="ask" aria-labelledby="contactFormTitle">
+  <form id="contactForm" novalidate>
+    <h2 id="contactFormTitle">Contact details</h2>
+    <label>Name<input name="name" maxlength="80" autocomplete="off"></label>
+    <label>Contact numbers<input name="phones" maxlength="80" inputmode="tel" autocomplete="off"><span class="hint">Put a comma between two numbers</span></label>
+    <label>Email (optional)<input type="email" name="email" maxlength="120" autocomplete="off"></label>
+    <label>Menu (optional)<textarea name="menu" rows="5" maxlength="2000"></textarea><span class="hint">Leave it empty to send the list of cartoons</span></label>
+    <label>Instagram ID<input name="instagram" maxlength="200" autocomplete="off"></label>
+    <p id="contactError" class="err" role="alert"></p>
+    <div class="ask-btns"><button type="submit" class="btn red">Save details</button><button type="button" class="btn plain" id="closeContact">Go back</button></div>
   </form>
 </dialog>
 

@@ -14,8 +14,8 @@
 
   /* ---------- Test mode ---------- */
   function testStore() {
-    const FILE = 'jalso-event-test-file-', BOOKINGS = 'jalso-event-bookings', USERS = 'jalso-event-test-users', SESSION = 'jalso-event-test-session';
-    let me = null, onSession, onBookings, onUsers;
+    const FILE = 'jalso-event-test-file-', BOOKINGS = 'jalso-event-bookings', USERS = 'jalso-event-test-users', SESSION = 'jalso-event-test-session', CONTACT = 'jalso-event-test-contact';
+    let me = null, onSession, onBookings, onUsers, onContact;
 
     function readList(key) {
       let raw;
@@ -87,6 +87,17 @@
       },
       async getFile(id) { const raw = localStorage.getItem(FILE + id); return raw ? JSON.parse(raw) : null; },
       async restore(list) { change(l => { const m = new Map(l.map(b => [b.id, b])); list.forEach(b => m.set(b.id, b)); return [...m.values()]; }); },
+      watchContact(cb) {
+        onContact = cb;
+        let c = null;
+        try { c = JSON.parse(localStorage.getItem(CONTACT)); } catch (e) { /* use the default */ }
+        cb(c);
+        return () => { onContact = null; };
+      },
+      async saveContact(c) {
+        try { localStorage.setItem(CONTACT, JSON.stringify(c)); } catch (e) { throw fail('Not saved. This browser could not store the data.'); }
+        if (onContact) onContact(c);
+      },
       watchUsers(cb) { onUsers = cb; cb(readList(USERS).map(publicUser)); return () => { onUsers = null; }; },
       async addUser(u) { await create(u); },
       async setUserActive(id, active) { writeList(USERS, readList(USERS).map(u => (u.id === id ? Object.assign({}, u, { active }) : u))); if (onUsers) onUsers(readList(USERS).map(publicUser)); }
@@ -171,6 +182,8 @@
           await send(batch.commit());
         }
       },
+      watchContact: (cb, onError) => F.onSnapshot(F.doc(db, 'settings', 'contact'), s => cb(s.data() || null), e => onError(nice(e))),
+      saveContact: c => send(F.setDoc(F.doc(db, 'settings', 'contact'), c)),
       watchUsers: (cb, onError) => F.onSnapshot(F.collection(db, 'users'), s => cb(list(s)), e => onError(nice(e))),
       async addUser(u) {
         const email = cleanEmail(u.email);

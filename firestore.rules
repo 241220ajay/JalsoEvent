@@ -30,6 +30,16 @@ service cloud.firestore {
       allow update: if isAdmin() && request.auth.uid != uid && goodUser(request.resource.data);
     }
 
+    // The contact details shown on the site and sent to customers.
+    match /settings/contact {
+      allow read: if isActive();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['name', 'phones', 'email', 'menu', 'instagram'])
+        && request.resource.data.keys().hasAll(['name', 'phones', 'email', 'menu', 'instagram'])
+        && request.resource.data.name is string && request.resource.data.phones is string && request.resource.data.email is string
+        && request.resource.data.menu is string && request.resource.data.menu.size() <= 2000 && request.resource.data.instagram is string;
+    }
+
     // Payment screenshots and documents. They cannot be changed after they are added.
     match /files/{id} {
       allow read: if isActive();

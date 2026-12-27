@@ -10,6 +10,7 @@ Booking log for Jalso Event, Surat. It is a plain website with no build step: op
 - Cancelling asks whether the advance is refunded: none, all or part.
 - Payment proof can be added as JPG, PNG, PDF or Word. Pictures are shrunk to a JPG of about 350 KB or less. PDF and Word files can be up to 700 KB.
 - Event time is chosen as Morning, Evening or Night, then the hour. A time after midnight belongs to the night of the event date.
+- Shows the business contact details and sends them on WhatsApp. An admin edits them on the site. The Instagram link is also in every booking message.
 - Filters by event date or booking date.
 - Opens WhatsApp with the booking details ready to send to the customer.
 - Opens on today's events.

@@ -10,6 +10,7 @@
   let me = null;
   let users = [];
   let stops = [];
+  let contact = J.CONTACT;
   let bookings = [];
   let filter = 'today';
   let editing = null;
@@ -31,7 +32,7 @@
     Object.entries(props || {}).forEach(([k, v]) => {
       if (k in n) n[k] = v; else n.setAttribute(k, v);
     });
-    kids.flat().forEach(k => { if (k != null && k !== false) n.append(k); });
+    kids.flat(Infinity).forEach(k => { if (k != null && k !== false) n.append(k); });
     return n;
   }
   const range = () => ({ by: $('dateBy').value, from: $('dateFrom').value, to: $('dateTo').value });
@@ -97,7 +98,7 @@
         !b.cancelled && !b.completed && b.eventDate <= J.dateKey(now) && act('Complete order', () => complete(b), 'red'),
         b.cancelled && b.refundAmount > 0 && !b.refundMethod && act('Give refund ' + rupees(b.refundAmount), () => giveRefund(b), 'red'),
         owed > 0 && act('Receive ' + rupees(owed), () => receive(b), b.completed ? 'red' : 'gold'),
-        !b.cancelled && el('a', { className: 'btn wa', href: J.whatsappLink(b), target: '_blank', rel: 'noopener noreferrer' }, 'Share on WhatsApp'),
+        !b.cancelled && el('a', { className: 'btn wa', href: J.whatsappLink(b, contact), target: '_blank', rel: 'noopener noreferrer' }, 'Share on WhatsApp'),
         act('Edit', () => openForm(b)),
         b.completed && act('Undo complete', () => patch(b.id, { completed: false }, 'Order is open again')),
         b.cancelled ? act('Undo cancel', () => undoCancel(b)) : !b.completed && act('Cancel booking', () => cancel(b)),
@@ -531,9 +532,49 @@
     $('usersBtn').hidden = !isAdmin(); $('dataTools').hidden = !isAdmin();
     const problem = e => { if (me) notice(e.message); };
     notice('');
+    contact = J.CONTACT; $('sendTo').value = ''; renderContact();
+    stops.push(store.watchContact(c => { contact = Object.assign({}, J.CONTACT, c); renderContact(); render(); }, problem));
     stops.push(store.watchBookings(list => { bookings = list; render(); }, problem));
     if (isAdmin()) stops.push(store.watchUsers(list => { users = list; renderUsers(); }, problem));
   }
+
+  /* ---------- Contact ---------- */
+  const contactForm = $('contactForm'), C = contactForm.elements;
+  const instagram = id => el('a', { href: J.instagramLink(id), target: '_blank', rel: 'noopener noreferrer' }, '@' + id);
+  function renderContact() {
+    const line = (name, ...value) => [el('dt', {}, name), el('dd', {}, value)];
+    $('contactList').replaceChildren(...[
+      line('Name', contact.name),
+      line('Contact', J.phoneList(contact.phones).map(p => el('a', { href: 'tel:+91' + p }, J.showPhone(p)))),
+      contact.email ? line('Email', el('a', { href: 'mailto:' + contact.email }, contact.email)) : isAdmin() ? line('Email', 'Not added yet') : [],
+      line('Menu', contact.menu || J.cartoonList()),
+      contact.instagram ? line('Instagram', instagram(contact.instagram)) : []
+    ].flat());
+    $('editContact').hidden = !isAdmin();
+    syncSend();
+  }
+  function syncSend() {
+    $('sendError').textContent = '';
+    $('sendContact').href = J.sendLink(J.cleanMobile($('sendTo').value), J.contactText(contact));
+  }
+  $('sendTo').addEventListener('input', syncSend);
+  $('sendContact').addEventListener('click', e => {
+    const problem = $('sendTo').value.trim() && J.mobileProblem($('sendTo').value);
+    if (problem) { e.preventDefault(); $('sendError').textContent = problem; $('sendTo').focus(); }
+  });
+  $('editContact').onclick = () => { ['name', 'phones', 'email', 'menu', 'instagram'].forEach(k => { C[k].value = contact[k] || ''; }); $('contactError').textContent = ''; $('contactDialog').showModal(); };
+  $('closeContact').onclick = () => $('contactDialog').close();
+  contactForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    const { value, error } = J.checkContact({ name: C.name.value, phones: C.phones.value, email: C.email.value, menu: C.menu.value, instagram: C.instagram.value });
+    $('contactError').textContent = error;
+    if (error) return;
+    const btn = contactForm.querySelector('[type=submit]');
+    btn.disabled = true;
+    try { await store.saveContact(value); $('contactDialog').close(); toast('Details saved'); }
+    catch (err) { $('contactError').textContent = err.friendly ? err.message : 'Not saved. Try again.'; }
+    finally { btn.disabled = false; }
+  });
 
   /* ---------- Users ---------- */
   const userForm = $('userForm'), U = userForm.elements;
@@ -558,6 +599,7 @@
   });
 
   /* ---------- Start ---------- */
+  $('loginInsta').href = J.instagramLink(J.CONTACT.instagram); $('loginInsta').textContent = '@' + J.CONTACT.instagram + ' on Instagram';
   $('testBar').hidden = store.mode !== 'test';
   store.start(onSession).catch(e => { $('loading').textContent = e.friendly ? e.message : 'The site could not start. Reload the page.'; });
   // Keep "today" and event status correct while the page stays open.
