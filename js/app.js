@@ -72,7 +72,8 @@
     return el('article', { className: 'booking' + (b.cancelled ? ' is-cancelled' : '') },
       el('div', { className: 'when' },
         el('strong', {}, time(start)),
-        el('span', {}, isToday ? 'Today' : day(start, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })),
+        el('span', {}, isToday ? 'Today' : day(J.eventDay(b), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })),
+        J.afterMidnight(b) && el('span', {}, 'After midnight, ' + day(start, { day: 'numeric', month: 'short' })),
         el('span', {}, plural(b.duration, 'hour'))),
       el('div', { className: 'pics' }, b.costumes.map(id => J.COSTUMES.some(c => c.id === id) && el('img', { src: 'images/' + id + '.webp', alt: '' }))),
       el('div', { className: 'what' },
@@ -254,7 +255,7 @@
       save: a => savePayment(b, { completed: true, remainingMethod: a.method }, a.files, 'remaining') });
   }
   async function cancel(b) {
-    const text = b.name + ', ' + day(J.startOf(b), { day: 'numeric', month: 'long' }) + '. You can undo this from the Cancelled list.';
+    const text = b.name + ', ' + day(J.eventDay(b), { day: 'numeric', month: 'long' }) + '. You can undo this from the Cancelled list.';
     if (!J.paid(b)) {
       if (await ask('Cancel this booking?', text + ' Nothing was paid.', [{ label: 'Cancel booking', value: true, style: 'red' }, { label: 'Keep booking', value: null }])) patch(b.id, { cancelled: true, refundAmount: 0, refundMethod: '' }, 'Booking cancelled');
       return;
@@ -289,11 +290,22 @@
   options(f.remainingMethod, [['', 'Not received yet']].concat(J.METHODS.map(m => [m, 'Received by ' + m])));
 
   const radio = (name, value, label) => el('label', {}, el('input', { type: 'radio', name, value }), el('span', {}, label));
-  [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].forEach(h => $('hours').append(radio('hour', String(h), String(h))));
-  function minuteChoices(extra) {
-    const list = ['00', '15', '30', '45'];
-    if (extra && !list.includes(extra)) list.push(extra);
-    $('minutes').replaceChildren(...list.map(m => radio('minute', m, ':' + m)));
+  J.PERIODS.forEach(p => { const x = radio('period', p.id, p.name); x.lastChild.append(el('small', {}, p.range)); $('periods').append(x); });
+  const pad = n => String(n).padStart(2, '0');
+  // Shows only the hours in the chosen part of the day.
+  function hourChoices(periodId, extra) {
+    const p = J.PERIODS.find(x => x.id === periodId), list = p ? p.hours.slice() : [];
+    if (extra != null && !list.includes(extra)) list.push(extra);
+    $('hours').replaceChildren(...list.map(h => radio('hour', String(h), (h % 12 || 12) + (h % 24 < 12 ? ' am' : ' pm'))));
+    $('hours').hidden = !p; $('minutes').hidden = true;
+  }
+  function minuteChoices(hour, chosen) {
+    // Night ends at 2:00 am, so 2 am has no later minutes.
+    const list = hour === 26 ? ['00'] : ['00', '15', '30', '45'];
+    if (chosen && !list.includes(chosen)) list.push(chosen);
+    $('minutes').replaceChildren(...list.map(m => radio('minute', m, (hour % 12 || 12) + ':' + m)));
+    $('minutes').querySelectorAll('input').forEach(x => { x.checked = x.value === (chosen || '00'); });
+    $('minutes').hidden = false;
   }
   function durationChoices(extra) {
     const list = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 10, 12, 24];
@@ -302,15 +314,16 @@
   }
   const picked = name => { const x = form.querySelector('[name=' + name + ']:checked'); return x ? x.value : ''; };
   function setTime(t) {
-    minuteChoices(t.slice(3));
-    const h = t ? Number(t.slice(0, 2)) : null;
-    const check = (name, value) => form.querySelectorAll('[name=' + name + ']').forEach(x => { x.checked = x.value === value; });
-    check('hour', h === null ? '' : String(h % 12 || 12)); check('minute', t.slice(3) || '00'); check('ampm', h !== null && h < 12 ? 'am' : 'pm');
+    let h = t ? Number(t.slice(0, 2)) : null;
+    if (h !== null && h < 5) h += 24;
+    const id = h === null ? '' : h < 12 ? 'morning' : h < 18 ? 'evening' : 'night';
+    form.querySelectorAll('[name=period]').forEach(x => { x.checked = x.value === id; });
+    hourChoices(id, h);
+    form.querySelectorAll('[name=hour]').forEach(x => { x.checked = x.value === String(h); });
+    if (t) minuteChoices(h, t.slice(3)); else $('minutes').replaceChildren();
   }
   function getTime() {
-    if (!picked('hour')) return '';
-    const h = Number(picked('hour')) % 12 + (picked('ampm') === 'pm' ? 12 : 0);
-    return String(h).padStart(2, '0') + ':' + picked('minute');
+    return picked('hour') ? pad(Number(picked('hour')) % 24) + ':' + (picked('minute') || '00') : '';
   }
 
   const num = v => (v.trim() === '' ? NaN : Number(v));
@@ -339,6 +352,7 @@
     if (b.eventTime) {
       const x = { eventDate: b.eventDate || J.dateKey(new Date()), eventTime: b.eventTime, duration: b.duration || 0 };
       when = time(J.startOf(x)) + (b.duration ? ' to ' + time(J.endOf(x)) : '');
+      if (b.eventDate && J.afterMidnight(b)) when += ' (after midnight, ' + day(J.startOf(b), { day: 'numeric', month: 'short' }) + ')';
     }
     $('timeText').textContent = when;
     ['mobile', 'otherMobile'].forEach(k => { const n = J.cleanMobile(f[k].value).length; $(k + 'Hint').textContent = n && !f[k].closest('.bad') ? (n === 10 ? J.mobileProblem(f[k].value) || '10 digits, correct' : n + ' of 10 digits') : ''; });
@@ -394,6 +408,8 @@
   }
 
   form.addEventListener('input', e => {
+    if (e.target.name === 'period') hourChoices(e.target.value);
+    if (e.target.name === 'hour') { const m = picked('minute'), h = Number(e.target.value); minuteChoices(h, h === 26 ? '00' : m); }
     const box = e.target.closest('.bad');
     if (box) {
       box.classList.remove('bad');

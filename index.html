@@ -114,12 +114,9 @@
           <div data-field="eventTime" class="field full">
             <span>Event time <b id="timeText"></b></span>
             <div class="time">
-              <div class="choice hours" id="hours" role="radiogroup" aria-label="Hour"></div>
-              <div class="choice" id="minutes" role="radiogroup" aria-label="Minutes"></div>
-              <div class="choice" role="radiogroup" aria-label="AM or PM">
-                <label><input type="radio" name="ampm" value="am"><span>AM</span></label>
-                <label><input type="radio" name="ampm" value="pm" checked><span>PM</span></label>
-              </div>
+              <div class="choice periods" id="periods" role="radiogroup" aria-label="Part of the day"></div>
+              <div class="choice hours" id="hours" role="radiogroup" aria-label="Hour" hidden></div>
+              <div class="choice" id="minutes" role="radiogroup" aria-label="Minutes" hidden></div>
             </div>
           </div>
         </div>

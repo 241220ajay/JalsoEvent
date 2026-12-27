@@ -63,6 +63,14 @@ test('WhatsApp message goes to the customer and leaves out the helper charge', (
 test('mobile numbers are cleaned', () => {
   for (const v of ['+91 98765-43210', '098765 43210', '9876543210']) assert.equal(J.cleanMobile(v), '9876543210');
 });
+test('a time after midnight belongs to the night of the event date', () => {
+  const b = make({ eventTime: '01:00' });
+  assert.equal(J.dateKey(J.startOf(b)), '2026-12-28');
+  assert.equal(J.status(b, now), 'upcoming');
+  assert.equal(J.select([b], 'today', now).length, 1);
+  assert.equal(J.select([b], 'today', new Date('2026-12-28T00:30:00')).length, 1);
+  assert.match(J.whatsappText(b), /Date: Sunday,? 27 December 2026\nTime: 1:00 am \(after midnight, 28 December\)/);
+});
 test('address parts', () => {
   for (const k of ['building', 'area', 'nearby', 'city']) assert.ok(J.validate(make({ [k]: '' }))[k], k);
   assert.deepEqual(J.validate(make({ state: '', pincode: '' })), {});

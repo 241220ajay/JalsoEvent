@@ -18,7 +18,20 @@
 
   const pad = n => String(n).padStart(2, '0');
   const dateKey = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-  const startOf = b => new Date(b.eventDate + 'T' + b.eventTime + ':00');
+  // hours are on the 24-hour clock; 24, 25 and 26 are 12, 1 and 2 am of the same night.
+  const PERIODS = [
+    { id: 'morning', name: 'Morning', range: '5 am to 12 pm', hours: [5, 6, 7, 8, 9, 10, 11] },
+    { id: 'evening', name: 'Evening', range: '12 pm to 6 pm', hours: [12, 13, 14, 15, 16, 17] },
+    { id: 'night', name: 'Night', range: '6 pm to 2 am', hours: [18, 19, 20, 21, 22, 23, 24, 25, 26] }
+  ];
+  const eventDay = b => new Date(b.eventDate + 'T00:00:00');
+  // A time before 5 am belongs to the night of the event date, so it falls on the next calendar day.
+  const afterMidnight = b => b.eventTime < '05:00';
+  function startOf(b) {
+    const d = new Date(b.eventDate + 'T' + b.eventTime + ':00');
+    if (afterMidnight(b)) d.setDate(d.getDate() + 1);
+    return d;
+  }
   const endOf = b => new Date(startOf(b).getTime() + b.duration * 3600000);
 
   // The helper charge is only recorded. It is not part of the total or the remaining amount.
@@ -38,7 +51,7 @@
   }
 
   const FILTERS = [
-    { id: 'today', name: 'Today', test: (b, now) => !b.cancelled && (b.eventDate === dateKey(now) || status(b, now) === 'live') },
+    { id: 'today', name: 'Today', test: (b, now) => !b.cancelled && (b.eventDate === dateKey(now) || dateKey(startOf(b)) === dateKey(now) || status(b, now) === 'live') },
     { id: 'upcoming', name: 'Upcoming', test: (b, now) => status(b, now) === 'upcoming' },
     { id: 'over', name: 'To complete', test: (b, now) => status(b, now) === 'over' },
     { id: 'due', name: 'Remaining payment', test: b => due(b) > 0 },
@@ -146,8 +159,8 @@
     const left = remaining(b);
     return [
       '*Jalso Event, Surat*', 'Hello ' + b.name + ', here are your booking details.', '',
-      'Event: ' + b.eventType, 'Date: ' + s.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
-      'Time: ' + s.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }),
+      'Event: ' + b.eventType, 'Date: ' + eventDay(b).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+      'Time: ' + s.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }) + (afterMidnight(b) ? ' (after midnight, ' + s.toLocaleDateString('en-IN', { day: 'numeric', month: 'long' }) + ')' : ''),
       'Duration: ' + b.duration + (b.duration === 1 ? ' hour' : ' hours'), 'Cartoon: ' + costumeNames(b), 'Place: ' + addressText(b), '',
       'Total amount: ' + rs(b.total), 'Advance paid: ' + rs(b.advance) + (b.advance ? ' (' + b.advanceMethod + ')' : ''),
       left > 0 && b.remainingMethod ? 'Remaining paid: ' + rs(left) + ' (' + b.remainingMethod + ')' : '*Remaining amount: ' + rs(left) + '*', '',
@@ -170,6 +183,6 @@
     return '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n');
   }
 
-  const api = { COSTUMES, EVENT_TYPES, METHODS, FILTERS, ADDRESS, addressText, dateKey, startOf, endOf, mobileProblem, whatsappText, whatsappLink, remaining, paid, due, status, select, costumeNames, cleanMobile, validate, fromBackup, toCSV };
+  const api = { COSTUMES, EVENT_TYPES, METHODS, FILTERS, PERIODS, eventDay, afterMidnight, ADDRESS, addressText, dateKey, startOf, endOf, mobileProblem, whatsappText, whatsappLink, remaining, paid, due, status, select, costumeNames, cleanMobile, validate, fromBackup, toCSV };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Jalso = api;
 })(this);

@@ -120,8 +120,10 @@ legend{font:700 1.3rem/1.2 Baloo,sans-serif;padding:0;margin-bottom:10px}
 a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .wa{background:#dcf2e4;color:#0d5730}
 .wa:hover{background:#c3e8d0}
-.time{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:4px}
-.time .hours{grid-column:1/-1;display:grid;grid-template-columns:repeat(12,1fr)}
+.time{display:grid;gap:8px;margin-top:4px}
+.time .hours{display:grid;grid-template-columns:repeat(9,1fr)}
+.periods span{padding:6px 4px;text-align:center;line-height:1.25;font-weight:600}
+.periods small{display:block;font-weight:400;font-size:.875rem}
 #timeText{color:var(--red);margin-left:6px}
 .hint{display:block;color:var(--muted);font-size:.925rem}
 
@@ -183,7 +185,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
   .users .grid{grid-template-columns:1fr}
   .sheet-head,.sheet-foot,.sheet-body{padding-inline:16px}
   .costumes{grid-template-columns:repeat(4,1fr)}
-  .time .hours{grid-template-columns:repeat(6,1fr)}
+  .time .hours{grid-template-columns:repeat(5,1fr)}
   .dates{display:grid;grid-template-columns:1fr 1fr}
   .dates label:first-child,#clearDates{grid-column:1/-1}
   .dates label>*{width:100%}
