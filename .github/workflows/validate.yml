@@ -14,8 +14,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+        with:
+          # This repository has long (SHA-256) commit IDs, so fetch by name instead of by ID.
+          ref: ${{ github.ref }}
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Check the JavaScript has no syntax errors
