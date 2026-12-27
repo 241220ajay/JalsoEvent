@@ -131,7 +131,6 @@
     if (!b.place) {
       if (!b.building) e.building = 'Enter the building or apartment number.';
       if (!b.area) e.area = 'Enter the area.';
-      if (!b.nearby) e.nearby = 'Enter a nearby place.';
       if (!b.city) e.city = 'Enter the city.';
     }
     if (b.pincode && !/^[1-9]\d{5}$/.test(b.pincode)) e.pincode = 'Pincode must be 6 digits, or leave it empty.';

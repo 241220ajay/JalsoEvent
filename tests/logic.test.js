@@ -108,8 +108,9 @@ test('confirmation, thank you and cancellation are different messages', () => {
   for (const t of [confirm, thanks, off({})]) assert.ok(!/undefined|null|false/.test(t) && t.includes('instagram.com/jalsoevent'));
 });
 test('address parts', () => {
-  for (const k of ['building', 'area', 'nearby', 'city']) assert.ok(J.validate(make({ [k]: '' }))[k], k);
-  assert.deepEqual(J.validate(make({ state: '', pincode: '' })), {});
+  for (const k of ['building', 'area', 'city']) assert.ok(J.validate(make({ [k]: '' }))[k], k);
+  assert.deepEqual(J.validate(make({ nearby: '', state: '', pincode: '' })), {});
+  assert.equal(J.addressText(make({ nearby: '', state: '', pincode: '' })), 'A-101 Sample Heights, Adajan, Surat');
   assert.ok(J.validate(make({ pincode: '39500' })).pincode);
   assert.equal(J.addressText({ place: 'Old single address' }), 'Old single address');
 });
