@@ -1,6 +1,7 @@
 /* Booking rules: dates, money, filters, validation. No page code here, so Node can test it. */
 (function (root) {
   'use strict';
+  const I18N = typeof module !== 'undefined' && module.exports ? require('./i18n.js') : root.JalsoI18n;
 
   // The starting list. An admin adds, renames, hides and changes photos on the site itself.
   const COSTUMES = [
@@ -87,20 +88,20 @@
     const dir = OLDEST_FIRST.includes(filterId) ? 1 : -1;
     return list.filter(b => {
       if (!f.test(b, now) || !inRange(b, range)) return false;
-      const text = [b.name, b.mobile, b.otherMobile, addressText(b), b.eventType, costumeNames(b)].join(' ').toLowerCase();
+      const text = [b.name, b.mobile, b.otherMobile, addressText(b), b.eventType, I18N.tr('gu', b.eventType), costumeNames(b), costumeNames(b, 'gu')].join(' ').toLowerCase();
       return words.every(w => text.includes(w));
     }).sort((a, b) => dir * (startOf(a) - startOf(b)));
   }
 
   const ADDRESS = ['building', 'area', 'nearby', 'city', 'state', 'pincode'];
   // Bookings made before the address was split keep it in one field called place.
-  function addressText(b, forMap) {
-    const near = b.nearby && !forMap ? (/^(near|opp|behind|beside|next)/i.test(b.nearby) ? b.nearby : 'near ' + b.nearby) : '';
+  function addressText(b, forMap, lang) {
+    const near = b.nearby && !forMap ? (/^(near|opp|behind|beside|next)/i.test(b.nearby) ? b.nearby : I18N.fill(lang, 'near {0}', b.nearby)) : '';
     const last = [b.state, b.pincode].filter(Boolean).join(' ');
     return [b.building, b.area, near, b.city, last].filter(Boolean).join(', ') || b.place || '';
   }
 
-  const costumeNames = b => b.costumes.map(id => (findCartoon(id) || { name: id }).name).join(', ');
+  const costumeNames = (b, lang) => b.costumes.map(id => I18N.tr(lang, (findCartoon(id) || { name: id }).name)).join(', ');
 
   // "+91 98765-43210", "098765 43210" and "9876543210" all become 9876543210.
   function cleanMobile(v) {
@@ -126,7 +127,7 @@
     if (!isDate(b.bookingDate)) e.bookingDate = 'Choose the booking date.';
     if (!isDate(b.eventDate)) e.eventDate = 'Choose the event date.';
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(b.eventTime || '')) e.eventTime = 'Choose the event time.';
-    if (!(b.duration > 0 && b.duration <= 72)) e.duration = 'Enter the hours, for example 2 or 2.5.';
+    if (!(b.duration > 0 && b.duration <= 72)) e.duration = 'Choose the duration.';
     if (!b.eventType) e.eventType = 'Choose or add an event type.';
     if (!b.place) {
       if (!b.building) e.building = 'Enter the building or apartment number.';
@@ -174,7 +175,7 @@
   // Accepts a profile link, @name or name, and drops tracking codes from links.
   const cleanInstagram = v => String(v || '').trim().replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, '').replace(/^@/, '').replace(/[/?#].*$/, '');
   const instagramLink = id => 'https://www.instagram.com/' + id;
-  const cartoonList = () => cartoons.filter(c => c.active).map(c => c.name).join(', ');
+  const cartoonList = lang => cartoons.filter(c => c.active).map(c => I18N.tr(lang, c.name)).join(', ');
 
   function checkContact(c) {
     const phones = phoneList(c.phones);
@@ -185,8 +186,19 @@
       : value.instagram && !/^[A-Za-z0-9._]{1,30}$/.test(value.instagram) ? 'Enter the Instagram ID, for example jalsoevent.' : '';
     return { value, error };
   }
-  const contactLines = c => ['📞 Contact: ' + c.name + ', ' + phoneList(c.phones).map(showPhone).join(', '), c.email && '📧 Email: ' + c.email, c.instagram && '📸 Instagram: ' + instagramLink(c.instagram)].filter(Boolean);
-  const contactText = c => ['*Jalso Event, Surat*', ''].concat(contactLines(c), '', c.menu ? '*Menu*\n' + c.menu : '*Our cartoons*\n' + cartoonList()).join('\n');
+  const WORDS = {
+    en: { brand: 'Jalso Event, Surat', contact: 'Contact', email: 'Email', insta: 'Instagram', menu: 'Menu', cartoons: 'Our cartoons', event: 'Event', date: 'Date', time: 'Time', duration: 'Duration', cartoon: 'Cartoon', place: 'Place' },
+    gu: { brand: 'જલસો ઈવેન્ટ, સુરત', contact: 'સંપર્ક', email: 'ઈમેલ', insta: 'ઇન્સ્ટાગ્રામ', menu: 'મેનુ', cartoons: 'અમારા કાર્ટૂન', event: 'ઈવેન્ટ', date: 'તારીખ', time: 'સમય', duration: 'કેટલા કલાક', cartoon: 'કાર્ટૂન', place: 'સ્થળ' }
+  };
+  const words = lang => WORDS[lang] || WORDS.en;
+  function contactLines(c, lang) {
+    const w = words(lang);
+    return ['📞 ' + w.contact + ': ' + c.name + ', ' + phoneList(c.phones).map(showPhone).join(', '), c.email && '📧 ' + w.email + ': ' + c.email, c.instagram && '📸 ' + w.insta + ': ' + instagramLink(c.instagram)].filter(Boolean);
+  }
+  function contactText(c, lang) {
+    const w = words(lang);
+    return ['*' + w.brand + '*', ''].concat(contactLines(c, lang), '', c.menu ? '*' + w.menu + '*\n' + c.menu : '*' + w.cartoons + '*\n' + cartoonList(lang)).join('\n');
+  }
   // Without a number, WhatsApp asks who to send it to.
   const sendLink = (mobile, text) => 'https://wa.me/' + (mobile ? '91' + mobile : '') + '?text=' + encodeURIComponent(text);
 
@@ -195,21 +207,47 @@
   // The helper charge is left out of all of them because it is not in the total.
   const messageKind = b => (b.cancelled ? 'cancelled' : b.completed ? 'thanks' : 'confirm');
 
-  function whatsappText(b, contact) {
-    const c = contact || CONTACT, kind = messageKind(b);
+  function whatsappText(b, contact, lang) {
+    const c = contact || CONTACT, kind = messageKind(b), w = words(lang), gu = lang === 'gu';
     const rs = n => '₹' + n.toLocaleString('en-IN');
+    const tr = x => I18N.tr(lang, x), say = (key, ...args) => I18N.fill(lang, key, ...args);
+    const locale = gu ? 'gu-IN' : 'en-IN';
     const s = startOf(b), left = remaining(b);
-    const date = eventDay(b).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-    const time = s.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }) + ' (' + periodOf(b)
-      + (afterMidnight(b) ? ', after midnight, ' + s.toLocaleDateString('en-IN', { day: 'numeric', month: 'long' }) : '') + ')';
-    const what = ['🎈 Event: ' + b.eventType, '📅 Date: ' + date, '⏰ Time: ' + time];
+    const date = eventDay(b).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const clock = s.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true });
+    const midnight = afterMidnight(b) ? ', ' + (gu ? 'મધરાત પછી, ' : 'after midnight, ') + s.toLocaleDateString(locale, { day: 'numeric', month: 'long' }) : '';
+    const what = ['🎈 ' + w.event + ': ' + tr(b.eventType), '📅 ' + w.date + ': ' + date, '⏰ ' + w.time + ': ' + clock + ' (' + tr(periodOf(b)) + midnight + ')'];
+    const cartoon = '🧸 ' + w.cartoon + ': ' + costumeNames(b, lang);
+    if (gu) return gujaratiText();
+
+    function gujaratiText() {
+      const by = m => ' (' + tr(m) + ')';
+      if (kind === 'thanks') {
+        return ['🎉 *ખૂબ ખૂબ આભાર, ' + b.name + '!* 🎉', '*' + w.brand + '*', '',
+          'તમારા પ્રસંગ (' + tr(b.eventType) + ', ' + date + ') માટે અમને પસંદ કરવા બદલ દિલથી આભાર. તમારી ખુશીમાં સામેલ થઈને અમને ખૂબ આનંદ થયો. આશા છે કે તમને અને તમારા મહેમાનોને ખૂબ મજા આવી હશે.', '',
+          cartoon, '✅ પૂરી ચુકવણી મળી ગઈ: ' + rs(b.total), '',
+          '*હવે પછીના પ્રસંગનું આયોજન છે?*', 'ફરી તમારી સાથે ઉજવણી કરવાનું અમને ગમશે. અમારી વિગતો સેવ કરી લો અને તમારા પરિવાર તથા મિત્રોને પણ મોકલો.', ''
+        ].concat(contactLines(c, lang), '', 'આભાર સહ,', c.name + ' અને જલસો ઈવેન્ટ ટીમ 🙏').join('\n');
+      }
+      if (kind === 'cancelled') {
+        const got = paid(b);
+        return ['❌ *બુકિંગ રદ થયું છે*', '*' + w.brand + '*', '', 'નમસ્તે ' + b.name + ', તમારું નીચેનું બુકિંગ રદ થયું છે.', ''].concat(what, cartoon, '',
+          got > 0 ? ['💰 તમે ચૂકવેલી રકમ: ' + rs(got), !b.refundAmount ? 'રિફંડ: રિફંડ નથી' : b.refundMethod ? '*રિફંડ ચૂકવ્યું: ' + rs(b.refundAmount) + '*' + by(b.refundMethod) : '*તમને આપવાનું બાકી રિફંડ: ' + rs(b.refundAmount) + '*', ''] : [],
+          'જો આ ભૂલથી થયું હોય, અથવા તમે બીજી તારીખ બુક કરવા માંગતા હો, તો અમારો સંપર્ક કરો.', '', contactLines(c, lang), '', 'ફરી ક્યારેક તમારી સાથે ઉજવણી કરવાની આશા રાખીએ છીએ.').join('\n');
+      }
+      return ['✅ *બુકિંગ કન્ફર્મ થયું છે*', '*' + w.brand + '*', '', 'નમસ્તે ' + b.name + ', અમારી સાથે બુકિંગ કરવા બદલ આભાર. આ સંદેશ તમારા બુકિંગનું કન્ફર્મેશન છે.', ''].concat(what,
+        '⏳ ' + w.duration + ': ' + (b.duration === 1 ? say('1 hour') : say('{0} hours', b.duration)), cartoon, '📍 ' + w.place + ': ' + addressText(b, false, lang), '',
+        '💰 કુલ રકમ: ' + rs(b.total), 'એડવાન્સ મળ્યું: ' + rs(b.advance) + (b.advance ? by(b.advanceMethod) : ''),
+        left > 0 && b.remainingMethod ? 'બાકીની રકમ મળી ગઈ: ' + rs(left) + by(b.remainingMethod) : '*બાકી રકમ: ' + rs(left) + '*', '',
+        'કૃપા કરીને આ વિગતો તપાસી લો. કોઈ ફેરફાર હોય તો અમારો સંપર્ક કરો.', '', contactLines(c, lang), '', 'તમારી સાથે ઉજવણી કરવા અમે ઉત્સુક છીએ! 🎉').join('\n');
+    }
 
     if (kind === 'thanks') {
       const type = EVENT_TYPES.includes(b.eventType) ? b.eventType.toLowerCase() : b.eventType;
       return [
         '🎉 *THANK YOU, ' + b.name + '!* 🎉', '*Jalso Event, Surat*', '',
         'Thank you so much for choosing us for your ' + type + ' on ' + date + '. It was a pleasure to be part of your celebration, and we hope you and your guests enjoyed every moment.', '',
-        '🧸 Cartoon: ' + costumeNames(b), '✅ Payment received in full: ' + rs(b.total), '',
+        cartoon, '✅ Payment received in full: ' + rs(b.total), '',
         '*Planning your next event?*', 'We would love to celebrate with you again. Save our details, and please share them with your family and friends.', ''
       ].concat(contactLines(c), '', 'With warm thanks,', c.name + ' and the Jalso Event team 🙏').join('\n');
     }
@@ -218,19 +256,19 @@
       return [
         '❌ *BOOKING CANCELLED*', '*Jalso Event, Surat*', '',
         'Hello ' + b.name + ', your booking below has been cancelled.', ''
-      ].concat(what, '🧸 Cartoon: ' + costumeNames(b), '',
+      ].concat(what, cartoon, '',
         got > 0 ? ['💰 Amount you paid: ' + rs(got), !b.refundAmount ? 'Refund: No refund' : b.refundMethod ? '*Refund paid: ' + rs(b.refundAmount) + '* (' + b.refundMethod + ')' : '*Refund to be paid to you: ' + rs(b.refundAmount) + '*', ''] : [],
         'If this is a mistake, or you would like to book another date, please contact us.', '', contactLines(c), '', 'We hope to celebrate with you another time.').join('\n');
     }
     return [
       '✅ *BOOKING CONFIRMED*', '*Jalso Event, Surat*', '',
       'Hello ' + b.name + ', thank you for booking with us. This message confirms your booking.', ''
-    ].concat(what, '⏳ Duration: ' + b.duration + (b.duration === 1 ? ' hour' : ' hours'), '🧸 Cartoon: ' + costumeNames(b), '📍 Place: ' + addressText(b), '',
+    ].concat(what, '⏳ Duration: ' + b.duration + (b.duration === 1 ? ' hour' : ' hours'), cartoon, '📍 Place: ' + addressText(b), '',
       '💰 Total amount: ' + rs(b.total), 'Advance paid: ' + rs(b.advance) + (b.advance ? ' (' + b.advanceMethod + ')' : ''),
       left > 0 && b.remainingMethod ? 'Remaining paid: ' + rs(left) + ' (' + b.remainingMethod + ')' : '*Remaining amount: ' + rs(left) + '*', '',
       'Please check these details. For any change, contact us.', '', contactLines(c), '', 'We look forward to celebrating with you! 🎉').join('\n');
   }
-  const whatsappLink = (b, contact) => sendLink(b.mobile, whatsappText(b, contact));
+  const whatsappLink = (b, contact, lang) => sendLink(b.mobile, whatsappText(b, contact, lang));
 
   function toCSV(list, now) {
     const label = { upcoming: 'Upcoming', live: 'Happening now', over: 'To complete', done: 'Completed', cancelled: 'Cancelled' };

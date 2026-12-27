@@ -7,6 +7,13 @@
   const ADD = '__add__';
 
   const store = window.JalsoStore;
+  const I18N = window.JalsoI18n, LANG_KEY = 'jalso-event-language';
+  let lang = 'en', messageLang = 'en', nextLang = null;
+  try { if (localStorage.getItem(LANG_KEY) === 'gu') lang = 'gu'; } catch (e) { /* English */ }
+  const T = text => I18N.tr(lang, text);
+  const F = (key, ...args) => I18N.fill(lang, key, ...args);
+  // For names and other typed text, which must never be translated.
+  const raw = text => document.createTextNode(text);
   let me = null;
   let users = [];
   let stops = [];
@@ -16,7 +23,7 @@
   let editing = null;
   let savedForm = '';
 
-  function notice(text) { $('storageNotice').textContent = text; $('storageNotice').hidden = !text; }
+  function notice(text) { $('storageNotice').textContent = T(text); $('storageNotice').hidden = !text; }
   const isAdmin = () => me && me.role === 'admin';
 
   // Runs a change; shows the message when it works, or the reason when it does not.
@@ -30,22 +37,22 @@
   function el(tag, props, ...kids) {
     const n = document.createElement(tag);
     Object.entries(props || {}).forEach(([k, v]) => {
-      if (k in n) n[k] = v; else n.setAttribute(k, v);
+      if (k in n) n[k] = k === 'textContent' ? T(v) : v; else n.setAttribute(k, v);
     });
-    kids.flat(Infinity).forEach(k => { if (k != null && k !== false) n.append(k); });
+    kids.flat(Infinity).forEach(k => { if (k != null && k !== false) n.append(typeof k === 'string' ? T(k) : k); });
     return n;
   }
   const range = () => ({ by: $('dateBy').value, from: $('dateFrom').value, to: $('dateTo').value });
   const hasRange = () => !!($('dateFrom').value || $('dateTo').value);
   function setRange(from, to) { $('dateFrom').value = from; $('dateTo').value = to; }
   const rupees = n => '₹' + n.toLocaleString('en-IN');
-  const day = (d, o) => d.toLocaleDateString('en-IN', o);
+  const day = (d, o) => d.toLocaleDateString(lang === 'gu' ? 'gu-IN' : 'en-IN', o);
   const time = d => d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true });
   const phone = m => m.slice(0, 5) + ' ' + m.slice(5);
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
   let toastTimer;
   function toast(text) {
-    $('toast').textContent = text; $('toast').classList.add('show');
+    $('toast').textContent = T(text); $('toast').classList.add('show');
     clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2500);
   }
 
@@ -54,7 +61,7 @@
     return new Promise(resolve => {
       const d = $('ask');
       let answer = null;
-      $('askTitle').textContent = title; $('askText').textContent = text;
+      $('askTitle').textContent = T(title); $('askText').textContent = T(text);
       $('askBtns').replaceChildren(...choices.map(c => c.href ? el('a', { className: 'btn ' + c.style, href: c.href, target: '_blank', rel: 'noopener noreferrer', onclick: () => { answer = c.value; setTimeout(() => d.close()); } }, c.label) : el('button', { type: 'button', className: 'btn ' + (c.style || 'plain'), textContent: c.label, onclick: () => { answer = c.value; d.close(); } })));
       d.onclose = () => resolve(answer);
       d.showModal();
@@ -69,7 +76,7 @@
   };
   function offerMessage(b) {
     const m = MESSAGES[J.messageKind(b)];
-    ask(m.title, m.text + b.name + ' on WhatsApp?', [{ label: m.button, value: true, style: 'wa', href: J.whatsappLink(b, contact) }, { label: 'Not now', value: null }]);
+    ask(m.title, m.text + b.name + ' on WhatsApp?', [{ label: m.button, value: true, style: 'wa', href: J.whatsappLink(b, contact, messageLang) }, { label: 'Not now', value: null }]);
   }
 
   /* ---------- List ---------- */
@@ -86,19 +93,19 @@
         el('strong', {}, time(start)),
         el('span', {}, isToday ? 'Today' : day(J.eventDay(b), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })),
         J.afterMidnight(b) && el('span', {}, 'After midnight, ' + day(start, { day: 'numeric', month: 'short' })),
-        el('span', {}, J.periodOf(b) + ', ' + plural(b.duration, 'hour'))),
+        el('span', {}, T(J.periodOf(b)) + ', ' + T(plural(b.duration, 'hour')))),
       el('div', { className: 'pics' }, b.costumes.map(id => { const c = J.findCartoon(id); return c && c.photo && el('img', { src: c.photo, alt: '' }); })),
       el('div', { className: 'what' },
         el('span', { className: 'tag ' + st }, TAGS[st]),
-        el('h3', {}, b.name),
-        el('p', {}, J.costumeNames(b) + ' for ' + b.eventType),
-        el('p', { className: 'muted' }, J.addressText(b)),
+        el('h3', {}, raw(b.name)),
+        el('p', {}, raw(F('{0} for {1}', J.costumeNames(b, lang), T(b.eventType)))),
+        el('p', { className: 'muted' }, raw(J.addressText(b, false, lang))),
         el('p', {},
           el('a', { href: 'tel:+91' + b.mobile }, phone(b.mobile)),
           b.otherMobile && el('a', { href: 'tel:+91' + b.otherMobile }, phone(b.otherMobile)),
           el('a', { href: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(J.addressText(b, true)), target: '_blank', rel: 'noopener noreferrer' }, 'Open map')),
-        el('p', { className: 'muted' }, 'Booked on ' + day(new Date(b.bookingDate + 'T00:00:00'), { day: 'numeric', month: 'short', year: 'numeric' }) + (b.addedBy ? ' by ' + b.addedBy : '')),
-        (b.files || []).length > 0 && el('p', { className: 'files' }, b.files.map((x, i) => el('button', { type: 'button', title: x.name, onclick: () => viewFile(x) }, (KINDS[x.kind] || 'File') + (b.files.filter(y => y.kind === x.kind).length > 1 ? ' ' + (b.files.slice(0, i).filter(y => y.kind === x.kind).length + 1) : ''))))),
+        el('p', { className: 'muted' }, raw(F(b.addedBy ? 'Booked on {0} by {1}' : 'Booked on {0}', day(new Date(b.bookingDate + 'T00:00:00'), { day: 'numeric', month: 'short', year: 'numeric' }), b.addedBy))),
+        (b.files || []).length > 0 && el('p', { className: 'files' }, b.files.map((x, i) => el('button', { type: 'button', title: x.name, onclick: () => viewFile(x) }, T(KINDS[x.kind] || 'File') + (b.files.filter(y => y.kind === x.kind).length > 1 ? ' ' + (b.files.slice(0, i).filter(y => y.kind === x.kind).length + 1) : ''))))),
       el('div', { className: 'money' }, el('dl', {},
         el('dt', {}, 'Total'), el('dd', {}, rupees(b.total)),
         el('dt', {}, b.advance ? 'Advance, ' + b.advanceMethod : 'Advance'), el('dd', {}, rupees(b.advance)),
@@ -109,7 +116,7 @@
         !b.cancelled && !b.completed && b.eventDate <= J.dateKey(now) && act('Complete order', () => complete(b), 'red'),
         b.cancelled && b.refundAmount > 0 && !b.refundMethod && act('Give refund ' + rupees(b.refundAmount), () => giveRefund(b), 'red'),
         owed > 0 && act('Receive ' + rupees(owed), () => receive(b), b.completed ? 'red' : 'gold'),
-        el('a', { className: 'btn wa', href: J.whatsappLink(b, contact), target: '_blank', rel: 'noopener noreferrer' }, MESSAGES[J.messageKind(b)].button),
+        el('a', { className: 'btn wa', href: J.whatsappLink(b, contact, messageLang), target: '_blank', rel: 'noopener noreferrer' }, MESSAGES[J.messageKind(b)].button),
         act('Edit', () => openForm(b)),
         b.completed && act('Undo complete', () => patch(b.id, { completed: false }, 'Order is open again')),
         b.cancelled ? act('Undo cancel', () => undoCancel(b)) : !b.completed && act('Cancel booking', () => cancel(b)),
@@ -122,9 +129,10 @@
     const today = J.select(bookings, 'today', now);
     const sum = list => list.reduce((t, b) => t + J.due(b), 0);
     $('dayTitle').textContent = day(now, { weekday: 'long', day: 'numeric', month: 'long' });
-    $('daySummary').textContent = today.length ? plural(today.length, 'event') + ' today, ' + (sum(today) ? rupees(sum(today)) + ' to collect' : 'all payments received') : 'No events today';
     const waiting = J.select(bookings, 'over', now).length;
-    if (waiting) $('daySummary').textContent += ', ' + plural(waiting, 'order') + ' to complete';
+    $('daySummary').textContent = [today.length ? plural(today.length, 'event') + ' today' : 'No events today',
+      today.length && (sum(today) ? rupees(sum(today)) + ' to collect' : 'all payments received'),
+      waiting && plural(waiting, 'order') + ' to complete'].filter(Boolean).map(T).join(', ');
 
     const box = $('filters');
     if (!box.children.length) J.FILTERS.forEach(x => box.append(el('button', { type: 'button', onclick: () => { filter = x.id; if (x.id === 'today') setRange('', ''); render(); } }, x.name, el('b', {}))));
@@ -136,7 +144,7 @@
 
     const query = $('search').value.trim();
     const shown = J.select(bookings, filter, now, query, range());
-    $('listSummary').textContent = shown.length ? plural(shown.length, 'booking') + (sum(shown) ? ', ' + rupees(sum(shown)) + ' remaining' : '') : '';
+    $('listSummary').textContent = shown.length ? T(plural(shown.length, 'booking')) + (sum(shown) ? ', ' + F('{0} remaining', rupees(sum(shown))) : '') : '';
     $('list').replaceChildren(...(shown.length ? shown.map(b => row(b, now)) : [empty(query, now)]));
   }
 
@@ -148,7 +156,7 @@
     if (!bookings.length) return box('No bookings yet', 'Add your first booking and it will show here on the day of the event.', add);
     if (filter === 'today') {
       const next = J.select(bookings, 'upcoming', now)[0];
-      return box('No events today', next ? 'Next is ' + next.name + ' on ' + day(J.startOf(next), { weekday: 'long', day: 'numeric', month: 'long' }) + ' at ' + time(J.startOf(next)) + '.' : 'There are no upcoming events either.', add);
+      return box('No events today', next ? raw(F('Next is {0} on {1} at {2}.', next.name, day(J.startOf(next), { weekday: 'long', day: 'numeric', month: 'long' }), time(J.startOf(next)))) : 'There are no upcoming events either.', add);
     }
     return box({ upcoming: 'No upcoming events', over: 'Nothing to complete', due: 'No payments remaining', done: 'No completed orders yet', cancelled: 'No cancelled bookings' }[filter],
       { upcoming: 'New bookings with a future date show here.', over: 'When an event’s time is over it waits here until you press Complete order and add the payment details.', due: 'Every active booking is fully paid.', done: 'Orders show here only after you press Complete order and add the payment details.', cancelled: 'Bookings you cancel show here.' }[filter]);
@@ -197,7 +205,7 @@
   async function viewFile(x) {
     let file;
     if (!(await run(async () => { file = await store.getFile(x.id); if (!file) throw friendly('This file is not available on this device.'); }))) return;
-    if (file.type === 'image/jpeg') { $('viewerTitle').textContent = KINDS[x.kind]; $('viewerImg').src = file.data; $('viewer').showModal(); return; }
+    if (file.type === 'image/jpeg') { $('viewerTitle').textContent = T(KINDS[x.kind]); $('viewerImg').src = file.data; $('viewer').showModal(); return; }
     const bytes = Uint8Array.from(atob(file.data.split(',')[1]), c => c.charCodeAt(0));
     download(x.name, file.type, bytes);
   }
@@ -213,9 +221,9 @@
   // o: { title, text, ok, advance (asks about a refund), legend, later (label for "not yet"), save(answer) }
   function openPay(o) {
     payForm.reset(); payOptions = o; paySave = o.save;
-    $('payTitle').textContent = o.title; $('payText').textContent = o.text; $('payOk').textContent = o.ok; $('payError').textContent = '';
-    $('methodLegend').textContent = o.legend;
-    $('refundLegend').textContent = 'Does the ' + o.what + ' need a refund?';
+    $('payTitle').textContent = T(o.title); $('payText').textContent = T(o.text); $('payOk').textContent = T(o.ok); $('payError').textContent = '';
+    $('methodLegend').textContent = T(o.legend);
+    $('refundLegend').textContent = T('Does the ' + o.what + ' need a refund?');
     $('refundChoices').replaceChildren(...(o.advance ? [choice('refund', 'no', 'No refund'), choice('refund', 'full', 'Yes, full ' + o.what + ' ' + rupees(o.advance)), choice('refund', 'part', 'Yes, part of it')] : []));
     $('methodChoices').replaceChildren(...J.METHODS.map(m => choice('method', m, m)), ...(o.later ? [choice('method', 'later', o.later)] : []));
     syncPay();
@@ -232,7 +240,7 @@
   payForm.addEventListener('submit', async e => {
     e.preventDefault();
     if (payBusy) return;
-    const o = payOptions, refund = picks('refund'), bad = text => { $('payError').textContent = text; };
+    const o = payOptions, refund = picks('refund'), bad = text => { $('payError').textContent = T(text); };
     let amount = 0;
     if (o.advance) {
       if (!refund) return bad('Choose if a refund is needed.');
@@ -267,18 +275,18 @@
   function complete(b) {
     const owed = J.due(b);
     if (!owed) {
-      const parts = [b.advance > 0 && 'advance ' + rupees(b.advance) + ' by ' + b.advanceMethod, J.remaining(b) > 0 && 'remaining ' + rupees(J.remaining(b)) + ' by ' + b.remainingMethod].filter(Boolean);
-      openPay({ title: 'Complete this order?', text: b.name + ' has paid in full: ' + parts.join(', ') + '.', ok: 'Complete order', done: 'Order completed', legend: '', paidAlready: true, offer: true,
+      const parts = [b.advance > 0 && F('advance {0} by {1}', rupees(b.advance), T(b.advanceMethod)), J.remaining(b) > 0 && F('remaining {0} by {1}', rupees(J.remaining(b)), T(b.remainingMethod))].filter(Boolean);
+      openPay({ title: 'Complete this order?', text: F('{0} has paid in full: {1}.', b.name, parts.join(', ')), ok: 'Complete order', done: 'Order completed', legend: '', paidAlready: true, offer: true,
         save: a => savePayment(b, { completed: true }, a.files, 'remaining') });
       return;
     }
-    openPay({ title: 'Complete this order?', text: b.name + ' has ' + rupees(owed) + ' remaining. Add the payment details to complete the order.', ok: 'Complete order', done: 'Order completed', offer: true, legend: 'How was the remaining ' + rupees(owed) + ' paid?',
+    openPay({ title: 'Complete this order?', text: F('{0} has {1} remaining. Add the payment details to complete the order.', b.name, rupees(owed)), ok: 'Complete order', done: 'Order completed', offer: true, legend: 'How was the remaining ' + rupees(owed) + ' paid?',
       save: a => savePayment(b, { completed: true, remainingMethod: a.method }, a.files, 'remaining') });
   }
   async function cancel(b) {
-    const text = b.name + ', ' + day(J.eventDay(b), { day: 'numeric', month: 'long' }) + '. You can undo this from the Cancelled list.';
+    const text = b.name + ', ' + day(J.eventDay(b), { day: 'numeric', month: 'long' }) + '. ' + T('You can undo this from the Cancelled list.');
     if (!J.paid(b)) {
-      if (await ask('Cancel this booking?', text + ' Nothing was paid.', [{ label: 'Cancel booking', value: true, style: 'red' }, { label: 'Keep booking', value: null }])) {
+      if (await ask('Cancel this booking?', text + ' ' + T('Nothing was paid.'), [{ label: 'Cancel booking', value: true, style: 'red' }, { label: 'Keep booking', value: null }])) {
         const changes = { cancelled: true, refundAmount: 0, refundMethod: '' };
         if (await patch(b.id, changes)) offerMessage(Object.assign({}, b, changes));
       }
@@ -311,11 +319,14 @@
   const options = (sel, list) => sel.replaceChildren(...list.map(([value, label]) => el('option', { value }, label)));
   // Hidden cartoons are offered only when the booking already has them.
   const cartoonChoices = chosen => $('costumes').replaceChildren(...J.allCartoons().filter(c => c.active || chosen.includes(c.id)).map(c => el('label', {}, el('input', { type: 'checkbox', name: 'costumes', value: c.id }), el('img', { src: c.photo, alt: '' }), el('span', {}, c.name))));
-  options(f.advanceMethod, [['', 'Choose']].concat(J.METHODS.map(m => [m, m])));
-  options(f.remainingMethod, [['', 'Not received yet']].concat(J.METHODS.map(m => [m, 'Received by ' + m])));
 
   const radio = (name, value, label) => el('label', {}, el('input', { type: 'radio', name, value }), el('span', {}, label));
-  J.PERIODS.forEach(p => { const x = radio('period', p.id, p.name); x.lastChild.append(el('small', {}, p.range)); $('periods').append(x); });
+  // Choices that stay the same between bookings. Built again when the language changes.
+  function fixedChoices() {
+    options(f.advanceMethod, [['', 'Choose']].concat(J.METHODS.map(m => [m, m])));
+    options(f.remainingMethod, [['', 'Not received yet']].concat(J.METHODS.map(m => [m, 'Received by ' + m])));
+    $('periods').replaceChildren(...J.PERIODS.map(p => { const x = radio('period', p.id, p.name); x.lastChild.append(el('small', {}, p.range)); return x; }));
+  }
   const pad = n => String(n).padStart(2, '0');
   // Shows only the hours in the chosen part of the day.
   function hourChoices(periodId, extra) {
@@ -376,12 +387,13 @@
     let when = '';
     if (b.eventTime) {
       const x = { eventDate: b.eventDate || J.dateKey(new Date()), eventTime: b.eventTime, duration: b.duration || 0 };
-      when = time(J.startOf(x)) + (b.duration ? ' to ' + time(J.endOf(x)) : '');
-      if (b.eventDate && J.afterMidnight(b)) when += ' (after midnight, ' + day(J.startOf(b), { day: 'numeric', month: 'short' }) + ')';
+      when = time(J.startOf(x));
+      if (b.duration) when = F('{0} to {1}', when, time(J.endOf(x)));
+      if (b.eventDate && J.afterMidnight(b)) when += ' ' + F('(after midnight, {0})', day(J.startOf(b), { day: 'numeric', month: 'short' }));
     }
     $('timeText').textContent = when;
-    ['mobile', 'otherMobile'].forEach(k => { const n = J.cleanMobile(f[k].value).length; $(k + 'Hint').textContent = n && !f[k].closest('.bad') ? (n === 10 ? J.mobileProblem(f[k].value) || '10 digits, correct' : n + ' of 10 digits') : ''; });
-    $('sumText').textContent = 'Remaining: total ' + rupees(total) + ' − advance ' + rupees(adv);
+    ['mobile', 'otherMobile'].forEach(k => { const n = J.cleanMobile(f[k].value).length; $(k + 'Hint').textContent = T(n && !f[k].closest('.bad') ? (n === 10 ? J.mobileProblem(f[k].value) || '10 digits, correct' : n + ' of 10 digits') : ''); });
+    $('sumText').textContent = F('Remaining: total {0} − advance {1}', rupees(total), rupees(adv));
     $('sumValue').textContent = rupees(total - adv);
   }
 
@@ -399,7 +411,7 @@
       input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', 'err-' + k);
     });
     const n = Object.keys(errors).length;
-    $('formError').textContent = n ? plural(n, 'field') + ' to fix' : '';
+    $('formError').textContent = T(n ? plural(n, 'field') + ' to fix' : '');
     const first = form.querySelector('.bad input, .bad select, .bad textarea');
     if (first) { first.focus({ preventScroll: true }); first.closest('.bad').scrollIntoView({ block: 'center' }); }
   }
@@ -418,7 +430,7 @@
     cartoonChoices(v.costumes);
     f.helper.value = v.helper ? 'yes' : 'no';
     form.querySelectorAll('[name=costumes]').forEach(x => { x.checked = v.costumes.includes(x.value); });
-    $('formTitle').textContent = b ? 'Edit booking' : 'New booking';
+    $('formTitle').textContent = T(b ? 'Edit booking' : 'New booking');
     sync();
     savedForm = JSON.stringify(read());
     $('formDialog').showModal();
@@ -442,7 +454,7 @@
       box.querySelectorAll('.err').forEach(x => x.remove());
       box.querySelectorAll('[aria-invalid]').forEach(i => { i.removeAttribute('aria-invalid'); i.removeAttribute('aria-describedby'); });
       const n = form.querySelectorAll('.bad').length;
-      $('formError').textContent = n ? plural(n, 'field') + ' to fix' : '';
+      $('formError').textContent = T(n ? plural(n, 'field') + ' to fix' : '');
     }
     sync();
   });
@@ -452,7 +464,7 @@
     showErrors(errors);
     if (Object.keys(errors).length) return;
     const btn = form.querySelector('[type=submit]');
-    btn.disabled = true; $('formError').textContent = 'Saving';
+    btn.disabled = true; $('formError').textContent = T('Saving');
     let saved;
     try {
       const id = editing || store.newId();
@@ -462,7 +474,7 @@
       if (old && old.completed && J.due(Object.assign({}, old, b)) > 0) b.completed = false;
       if (editing) { await store.updateBooking(id, b); saved = Object.assign({}, old, b); }
       else { saved = Object.assign({ id, cancelled: false, completed: false, refundAmount: 0, refundMethod: '', files: [], addedBy: me.name }, b); await store.addBooking(saved); }
-    } catch (err) { $('formError').textContent = err.friendly ? err.message : 'Not saved. Try again.'; return; }
+    } catch (err) { $('formError').textContent = T(err.friendly ? err.message : 'Not saved. Try again.'); return; }
     finally { btn.disabled = false; }
     $('formError').textContent = '';
     $('formDialog').close();
@@ -509,7 +521,7 @@
     catch (_) { await ask('This is not a Jalso backup', 'Choose the .json file you got from Download backup.', [{ label: 'OK', value: null, style: 'gold' }]); return; }
     const good = list.map(J.fromBackup).filter(Boolean), skipped = list.length - good.length;
     if (!good.length) { await ask('Nothing to restore', 'This backup has no usable bookings.', [{ label: 'OK', value: null, style: 'gold' }]); return; }
-    const ok = await ask('Restore ' + plural(good.length, 'booking') + '?', 'Bookings already here are kept. If the same booking is in both, the backup version replaces it.' + (skipped ? ' ' + plural(skipped, 'damaged booking') + ' will be skipped.' : ''),
+    const ok = await ask('Restore ' + plural(good.length, 'booking') + '?', T('Bookings already here are kept. If the same booking is in both, the backup version replaces it.') + (skipped ? ' ' + T(plural(skipped, 'damaged booking') + ' will be skipped.') : ''),
       [{ label: 'Restore', value: true, style: 'red' }, { label: 'Not now', value: null }]);
     if (ok) run(() => store.restore(good), 'Backup restored');
   };
@@ -519,13 +531,13 @@
   function showLogin(message) {
     const first = store.needsAdmin();
     login.reset();
-    $('loginTitle').textContent = first ? 'Create the admin account' : 'Sign in';
-    $('loginHelp').textContent = first ? 'The admin can log bookings and add other users.' : 'For Jalso Event staff only.';
+    $('loginTitle').textContent = T(first ? 'Create the admin account' : 'Sign in');
+    $('loginHelp').textContent = T(first ? 'The admin can log bookings and add other users.' : 'For Jalso Event staff only.');
     $('loginNameWrap').hidden = !first;
     L.password.autocomplete = first ? 'new-password' : 'current-password';
-    $('loginBtn').textContent = first ? 'Create admin account' : 'Sign in';
+    $('loginBtn').textContent = T(first ? 'Create admin account' : 'Sign in');
     $('forgotBtn').hidden = store.mode === 'test';
-    $('loginError').textContent = message || '';
+    $('loginError').textContent = T(message || '');
     $('loginInfo').textContent = '';
   }
   login.addEventListener('submit', async e => {
@@ -534,16 +546,18 @@
     try {
       if (store.needsAdmin()) await store.createAdmin({ name: L.name.value.trim(), email: L.email.value, password: L.password.value });
       else await store.signIn(L.email.value, L.password.value);
-    } catch (err) { $('loginError').textContent = err.friendly ? err.message : 'Could not sign in. Try again.'; }
+    } catch (err) { $('loginError').textContent = T(err.friendly ? err.message : 'Could not sign in. Try again.'); }
     finally { $('loginBtn').disabled = false; }
   });
   $('forgotBtn').onclick = async () => {
     $('loginError').textContent = ''; $('loginInfo').textContent = '';
-    if (!L.email.value.trim()) { $('loginError').textContent = 'Enter your email first.'; L.email.focus(); return; }
-    try { await store.resetPassword(L.email.value); $('loginInfo').textContent = 'If this email has an account, a reset link is on its way. Check spam too.'; }
-    catch (err) { $('loginError').textContent = err.message; }
+    if (!L.email.value.trim()) { $('loginError').textContent = T('Enter your email first.'); L.email.focus(); return; }
+    try { await store.resetPassword(L.email.value); $('loginInfo').textContent = T('If this email has an account, a reset link is on its way. Check spam too.'); }
+    catch (err) { $('loginError').textContent = T(err.message); }
   };
   $('signOutBtn').onclick = () => run(() => store.signOut());
+
+  const showWho = () => { $('who').textContent = isAdmin() ? F('{0}, admin', me.name) : me.name; };
 
   function onSession(user, message) {
     stops.forEach(stop => stop()); stops = [];
@@ -555,13 +569,14 @@
     if (!me) { $('list').replaceChildren(); $('userList').replaceChildren(); showLogin(message); return; }
     login.reset();
     filter = 'today'; $('search').value = ''; setRange('', '');
-    $('who').textContent = me.name + (isAdmin() ? ', admin' : '');
-    $('usersBtn').hidden = $('cartoonsBtn').hidden = !isAdmin(); $('dataTools').hidden = !isAdmin();
+    showWho();
+    $('usersBtn').hidden = $('cartoonsBtn').hidden = $('langBtn').hidden = !isAdmin(); $('dataTools').hidden = !isAdmin();
     const problem = e => { if (me) notice(e.message); };
     notice('');
     contact = J.CONTACT; $('sendTo').value = ''; renderContact();
     savedCartoons = []; J.setCartoons([]);
     stops.push(store.watchCartoons(l => { savedCartoons = l; J.setCartoons(l); renderCartoons(); renderContact(); render(); }, problem));
+    stops.push(store.watchLanguage(l => { messageLang = l && l.messages === 'gu' ? 'gu' : 'en'; setLanguage(l && l.site === 'gu' ? 'gu' : 'en'); renderContact(); render(); }, problem));
     stops.push(store.watchContact(c => { contact = Object.assign({}, J.CONTACT, c); renderContact(); render(); }, problem));
     stops.push(store.watchBookings(list => { bookings = list; render(); }, problem));
     if (isAdmin()) stops.push(store.watchUsers(list => { users = list; renderUsers(); }, problem));
@@ -573,10 +588,10 @@
   function renderContact() {
     const line = (name, ...value) => [el('dt', {}, name), el('dd', {}, value)];
     $('contactList').replaceChildren(...[
-      line('Name', contact.name),
+      line('Name', raw(contact.name)),
       line('Contact', J.phoneList(contact.phones).map(p => el('a', { href: 'tel:+91' + p }, J.showPhone(p)))),
-      contact.email ? line('Email', el('a', { href: 'mailto:' + contact.email }, contact.email)) : isAdmin() ? line('Email', 'Not added yet') : [],
-      line('Menu', contact.menu || J.cartoonList()),
+      contact.email ? line('Email', el('a', { href: 'mailto:' + contact.email }, raw(contact.email))) : isAdmin() ? line('Email', 'Not added yet') : [],
+      line('Menu', raw(contact.menu || J.cartoonList(lang))),
       contact.instagram ? line('Instagram', instagram(contact.instagram)) : []
     ].flat());
     $('editContact').hidden = !isAdmin();
@@ -584,29 +599,29 @@
   }
   function syncSend() {
     $('sendError').textContent = '';
-    $('sendContact').href = J.sendLink(J.cleanMobile($('sendTo').value), J.contactText(contact));
+    $('sendContact').href = J.sendLink(J.cleanMobile($('sendTo').value), J.contactText(contact, messageLang));
   }
   $('sendTo').addEventListener('input', syncSend);
   $('sendContact').addEventListener('click', e => {
     const problem = $('sendTo').value.trim() && J.mobileProblem($('sendTo').value);
-    if (problem) { e.preventDefault(); $('sendError').textContent = problem; $('sendTo').focus(); }
+    if (problem) { e.preventDefault(); $('sendError').textContent = T(problem); $('sendTo').focus(); }
   });
   $('editContact').onclick = () => { ['name', 'phones', 'email', 'menu', 'instagram'].forEach(k => { C[k].value = contact[k] || ''; }); $('contactError').textContent = ''; $('contactDialog').showModal(); };
   $('closeContact').onclick = () => $('contactDialog').close();
   contactForm.addEventListener('submit', async e => {
     e.preventDefault();
     const { value, error } = J.checkContact({ name: C.name.value, phones: C.phones.value, email: C.email.value, menu: C.menu.value, instagram: C.instagram.value });
-    $('contactError').textContent = error;
+    $('contactError').textContent = T(error);
     if (error) return;
     const btn = contactForm.querySelector('[type=submit]');
     btn.disabled = true;
     try { await store.saveContact(value); $('contactDialog').close(); toast('Details saved'); }
-    catch (err) { $('contactError').textContent = err.friendly ? err.message : 'Not saved. Try again.'; }
+    catch (err) { $('contactError').textContent = T(err.friendly ? err.message : 'Not saved. Try again.'); }
     finally { btn.disabled = false; }
   });
 
   /* ---------- Cartoons ---------- */
-  const cartoonForm = $('cartoonForm'), T = cartoonForm.elements;
+  const cartoonForm = $('cartoonForm'), K = cartoonForm.elements;
   let cartoonEdit = null, cartoonPhoto = '', savedCartoons = [], photoTurn = 0;
   // Same 4:5 shape as the other photos. Tall pictures keep the top, where the face is.
   const cropPhoto = file => withImage(file, img => {
@@ -618,15 +633,15 @@
   });
   function editCartoon(c) {
     cartoonForm.reset(); cartoonEdit = c || null; cartoonPhoto = ''; photoTurn++;
-    $('cartoonFormTitle').textContent = c ? 'Edit ' + c.name : 'Add a cartoon';
-    $('cartoonOk').textContent = c ? 'Save cartoon' : 'Add cartoon'; $('cartoonStop').hidden = !c; $('cartoonError').textContent = '';
-    T.name.value = c ? c.name : '';
+    $('cartoonFormTitle').textContent = T(c ? 'Edit ' + c.name : 'Add a cartoon');
+    $('cartoonOk').textContent = T(c ? 'Save cartoon' : 'Add cartoon'); $('cartoonStop').hidden = !c; $('cartoonError').textContent = '';
+    K.name.value = c ? c.name : '';
     $('cartoonPreview').hidden = !c; if (c) $('cartoonPreview').src = c.photo;
   }
   function renderCartoons() {
     $('cartoonList').replaceChildren(...J.allCartoons().map(c => el('li', { className: c.active ? '' : 'off' },
       el('img', { src: c.photo, alt: '' }), el('div', {}, el('strong', {}, c.name), !c.active && el('span', { className: 'muted' }, 'Hidden from new bookings and the menu')),
-      el('button', { type: 'button', className: 'btn plain', onclick: () => { editCartoon(c); $('cartoonsDialog').querySelector('.sheet-body').scrollTop = 0; T.name.focus({ preventScroll: true }); } }, 'Edit'),
+      el('button', { type: 'button', className: 'btn plain', onclick: () => { editCartoon(c); $('cartoonsDialog').querySelector('.sheet-body').scrollTop = 0; K.name.focus({ preventScroll: true }); } }, 'Edit'),
       el('button', { type: 'button', className: 'btn plain', onclick: () => saveCartoon(c, { active: !c.active }, c.active ? c.name + ' hidden' : c.name + ' is back') }, c.active ? 'Hide' : 'Show'))));
   }
   async function saveCartoon(c, changes, done) {
@@ -634,21 +649,21 @@
     try {
       await store.saveCartoon(Object.assign({ id: c.id, name: c.name, photo: old.photo || '', active: c.active, added: old.added || Date.now() }, changes));
       toast(done); return true;
-    } catch (err) { $('cartoonError').textContent = err.friendly ? err.message : 'Not saved. Try again.'; $('cartoonError').scrollIntoView({ block: 'center' }); return false; }
+    } catch (err) { $('cartoonError').textContent = T(err.friendly ? err.message : 'Not saved. Try again.'); $('cartoonError').scrollIntoView({ block: 'center' }); return false; }
   }
-  T.photo.addEventListener('change', async () => {
-    const file = T.photo.files[0], turn = ++photoTurn;
+  K.photo.addEventListener('change', async () => {
+    const file = K.photo.files[0], turn = ++photoTurn;
     $('cartoonError').textContent = ''; cartoonPhoto = '';
     if (!file) return;
     try { const data = await cropPhoto(file); if (turn !== photoTurn) return; cartoonPhoto = data; $('cartoonPreview').src = data; $('cartoonPreview').hidden = false; }
-    catch (err) { if (turn === photoTurn) { T.photo.value = ''; $('cartoonError').textContent = err.message; } }
+    catch (err) { if (turn === photoTurn) { K.photo.value = ''; $('cartoonError').textContent = T(err.message); } }
   });
   cartoonForm.addEventListener('submit', async e => {
     e.preventDefault();
-    const name = T.name.value.trim(), c = cartoonEdit;
+    const name = K.name.value.trim(), c = cartoonEdit;
     const bad = !name ? 'Enter the cartoon name.' : J.allCartoons().some(x => x.name.toLowerCase() === name.toLowerCase() && (!c || x.id !== c.id)) ? 'There is already a cartoon called ' + name + '.'
       : !c && !cartoonPhoto ? 'Choose a photo.' : '';
-    $('cartoonError').textContent = bad;
+    $('cartoonError').textContent = T(bad);
     if (bad) return;
     $('cartoonOk').disabled = true;
     const ok = await saveCartoon(c || { id: 'c-' + store.newId(), name, active: true }, Object.assign({ name }, cartoonPhoto ? { photo: cartoonPhoto } : {}), c ? 'Cartoon saved' : name + ' added');
@@ -663,12 +678,12 @@
   const userForm = $('userForm'), U = userForm.elements;
   function renderUsers() {
     $('userList').replaceChildren(...users.slice().sort((a, b) => a.name.localeCompare(b.name)).map(u => el('li', { className: u.active ? '' : 'off' },
-      el('div', {}, el('strong', {}, u.name), el('span', {}, u.email), el('span', { className: 'muted' }, !u.active ? 'No access' : u.role === 'admin' ? 'Admin' : 'Staff')),
+      el('div', {}, el('strong', {}, raw(u.name)), el('span', {}, raw(u.email)), el('span', { className: 'muted' }, !u.active ? 'No access' : u.role === 'admin' ? 'Admin' : 'Staff')),
       u.id === me.id ? el('span', { className: 'muted' }, 'You') : el('button', { type: 'button', className: 'btn plain', onclick: () => toggleUser(u) }, u.active ? 'Remove access' : 'Give access'))));
   }
   async function toggleUser(u) {
     if (u.active && !(await ask('Remove access for ' + u.name + '?', 'They will not be able to sign in or see bookings. Bookings they added stay.', [{ label: 'Remove access', value: true, style: 'red' }, { label: 'Keep access', value: null }]))) return;
-    try { await store.setUserActive(u.id, !u.active); toast(u.active ? 'Access removed' : 'Access given'); } catch (e) { $('userError').textContent = e.message; }
+    try { await store.setUserActive(u.id, !u.active); toast(u.active ? 'Access removed' : 'Access given'); } catch (e) { $('userError').textContent = T(e.message); }
   }
   $('usersBtn').onclick = () => { userForm.reset(); $('userError').textContent = ''; $('usersDialog').showModal(); };
   $('closeUsers').onclick = () => $('usersDialog').close();
@@ -677,14 +692,55 @@
     const btn = userForm.querySelector('[type=submit]'), name = U.name.value.trim();
     $('userError').textContent = ''; btn.disabled = true;
     try { await store.addUser({ name, email: U.email.value, password: U.password.value, role: U.role.value }); userForm.reset(); toast(name + ' can now sign in'); }
-    catch (err) { $('userError').textContent = err.friendly ? err.message : 'The user was not added. Try again.'; }
+    catch (err) { $('userError').textContent = T(err.friendly ? err.message : 'The user was not added. Try again.'); }
     finally { btn.disabled = false; }
   });
 
+  /* ---------- Language ---------- */
+  // Remembers the English of everything written in index.html, so it can switch both ways.
+  const pageText = [], pageAttrs = [];
+  (function collect() {
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) { const n = walk.currentNode, t = n.nodeValue.trim(); if (t && !n.parentElement.closest('script, span[lang]')) pageText.push([n, t, n.nodeValue]); }
+    document.querySelectorAll('[placeholder], [aria-label], [alt]').forEach(n => ['placeholder', 'aria-label', 'alt'].forEach(a => { if (n.getAttribute(a)) pageAttrs.push([n, a, n.getAttribute(a)]); }));
+  })();
+  function showLanguage() {
+    document.documentElement.lang = lang;
+    document.title = T('Jalso Event bookings');
+    pageText.forEach(([n, t, full]) => { n.nodeValue = full.replace(t, () => T(t)); });
+    pageAttrs.forEach(([n, a, t]) => n.setAttribute(a, T(t)));
+    $('loginInsta').textContent = T('@' + J.CONTACT.instagram + ' on Instagram');
+    $('filters').replaceChildren();
+    fixedChoices();
+    if (me) { showWho(); render(); renderContact(); renderCartoons(); renderUsers(); }
+  }
+  function setLanguage(l) {
+    // Never redraw a form while someone is filling it in; change when it closes.
+    if ($('formDialog').open || $('pay').open || $('cartoonsDialog').open) { nextLang = l; return; }
+    nextLang = null;
+    if (l === lang) return;
+    lang = l;
+    try { localStorage.setItem(LANG_KEY, l); } catch (e) { /* asked again next time */ }
+    showLanguage();
+  }
+  ['formDialog', 'pay', 'cartoonsDialog'].forEach(id => $(id).addEventListener('close', () => { if (nextLang) setLanguage(nextLang); }));
+  const langForm = $('langForm');
+  $('langBtn').onclick = () => { langForm.elements.site.value = lang; langForm.elements.messages.value = messageLang; $('langError').textContent = ''; $('langDialog').showModal(); };
+  $('closeLang').onclick = () => $('langDialog').close();
+  langForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = langForm.querySelector('[type=submit]');
+    btn.disabled = true;
+    try { await store.saveLanguage({ site: langForm.elements.site.value, messages: langForm.elements.messages.value }); $('langDialog').close(); toast('Language saved'); }
+    catch (err) { $('langError').textContent = T(err.friendly ? err.message : 'Not saved. Try again.'); }
+    finally { btn.disabled = false; }
+  });
+  showLanguage();
+
   /* ---------- Start ---------- */
-  $('loginInsta').href = J.instagramLink(J.CONTACT.instagram); $('loginInsta').textContent = '@' + J.CONTACT.instagram + ' on Instagram';
+  $('loginInsta').href = J.instagramLink(J.CONTACT.instagram); 
   $('testBar').hidden = store.mode !== 'test';
-  store.start(onSession).catch(e => { $('loading').textContent = e.friendly ? e.message : 'The site could not start. Reload the page.'; });
+  store.start(onSession).catch(e => { $('loading').textContent = T(e.friendly ? e.message : 'The site could not start. Reload the page.'); });
   // Keep "today" and event status correct while the page stays open.
   setInterval(() => { if (!document.querySelector('dialog[open]')) render(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });

@@ -50,6 +50,12 @@ service cloud.firestore {
         && request.resource.data.menu is string && request.resource.data.menu.size() <= 2000 && request.resource.data.instagram is string;
     }
 
+    match /settings/language {
+      allow read: if isActive();
+      allow create, update: if isAdmin() && request.resource.data.keys().hasOnly(['site', 'messages'])
+        && request.resource.data.site in ['en', 'gu'] && request.resource.data.messages in ['en', 'gu'];
+    }
+
     // Payment screenshots and documents. They cannot be changed after they are added.
     match /files/{id} {
       allow read: if isActive();

@@ -172,6 +172,10 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 #cartoonList li>div{flex:1}
 #cartoonList li.off img{opacity:.4}
 
+#langForm fieldset{margin:20px 0 0}
+#langForm legend{font-size:1.1rem;margin-bottom:6px}
+#langError{margin-top:12px}
+
 .testbar{background:var(--gold);padding:8px 20px;text-align:center;font-weight:600}
 .loading{padding:80px 20px;text-align:center;color:var(--muted)}
 .login-page{padding:40px 20px 60px;min-height:80vh}

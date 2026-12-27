@@ -40,7 +40,7 @@
     </div>
     <div class="top-acts">
       <button class="btn gold" id="newBtn" type="button">New booking</button>
-      <div class="account"><span id="who"></span><button type="button" id="cartoonsBtn">Cartoons</button><button type="button" id="usersBtn">Users</button><button type="button" id="signOutBtn">Sign out</button></div>
+      <div class="account"><span id="who"></span><button type="button" id="cartoonsBtn">Cartoons</button><button type="button" id="usersBtn">Users</button><button type="button" id="langBtn">Language</button><button type="button" id="signOutBtn">Sign out</button></div>
     </div>
   </div>
 </header>
@@ -240,6 +240,23 @@
   </form>
 </dialog>
 
+<dialog id="langDialog" class="ask" aria-labelledby="langTitle">
+  <form id="langForm">
+    <h2 id="langTitle">Language</h2>
+    <p class="muted">The website language changes for every user.</p>
+    <fieldset>
+      <legend>Website</legend>
+      <div class="choice"><label><input type="radio" name="site" value="en"><span lang="en">English</span></label><label><input type="radio" name="site" value="gu"><span lang="gu">ગુજરાતી</span></label></div>
+    </fieldset>
+    <fieldset>
+      <legend>WhatsApp messages to customers</legend>
+      <div class="choice"><label><input type="radio" name="messages" value="en"><span lang="en">English</span></label><label><input type="radio" name="messages" value="gu"><span lang="gu">ગુજરાતી</span></label></div>
+    </fieldset>
+    <p id="langError" class="err" role="alert"></p>
+    <div class="ask-btns"><button type="submit" class="btn red">Save language</button><button type="button" class="btn plain" id="closeLang">Go back</button></div>
+  </form>
+</dialog>
+
 <dialog id="viewer" class="viewer" aria-labelledby="viewerTitle">
   <div class="sheet-head"><h2 id="viewerTitle"></h2><button type="button" class="btn plain" id="closeViewer">Close</button></div>
   <img id="viewerImg" alt="Payment proof">
@@ -252,6 +269,7 @@
 </dialog>
 <div id="toast" class="toast" role="status"></div>
 
+<script src="js/i18n.js"></script>
 <script src="js/logic.js"></script>
 <script src="js/config.js"></script>
 <script src="js/store.js"></script>
