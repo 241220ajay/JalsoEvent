@@ -277,6 +277,12 @@
       refunded: sum(off, b => (b.refundMethod ? b.refundAmount : 0)), toRefund: sum(off, b => (b.refundMethod ? 0 : b.refundAmount || 0)) };
   }
 
+  // Bookings of the chosen kinds: upcoming, over (to complete), done, cancelled. The four together are every booking.
+  function pick(list, kinds, now, range) {
+    const kind = b => { const s = status(b, now); return s === 'live' ? 'upcoming' : s; };
+    return list.filter(b => kinds.includes(kind(b)) && inRange(b, range)).sort((a, b) => startOf(a) - startOf(b));
+  }
+
   // The last so many days, today included.
   function lastDays(n, now, by) {
     return { by, from: dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n + 1)), to: dateKey(now) };
@@ -296,6 +302,6 @@
     return '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n');
   }
 
-  const api = { setCartoons, allCartoons, findCartoon, periodOf, EVENT_TYPES, METHODS, FILTERS, PERIODS, eventDay, afterMidnight, ADDRESS, addressText, dateKey, startOf, endOf, mobileProblem, CONTACT, phoneList, showPhone, instagramLink, cartoonList, checkContact, contactText, sendLink, messageKind, whatsappText, whatsappLink, remaining, paid, due, status, select, costumeNames, cleanMobile, validate, fromBackup, totals, lastDays, toCSV };
+  const api = { setCartoons, allCartoons, findCartoon, periodOf, EVENT_TYPES, METHODS, FILTERS, PERIODS, eventDay, afterMidnight, ADDRESS, addressText, dateKey, startOf, endOf, mobileProblem, CONTACT, phoneList, showPhone, instagramLink, cartoonList, checkContact, contactText, sendLink, messageKind, whatsappText, whatsappLink, remaining, paid, due, status, select, costumeNames, cleanMobile, validate, fromBackup, totals, pick, lastDays, toCSV };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Jalso = api;
 })(this);

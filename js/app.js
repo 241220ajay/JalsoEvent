@@ -514,16 +514,26 @@
   $('csvBtn').onclick = () => download('jalso-bookings-' + stamp() + '.csv', 'text/csv;charset=utf-8', J.toCSV(J.select(bookings, 'all', new Date()), new Date()));
   /* PDF: the user picks which bookings and which dates. */
   const pdfForm = $('pdfForm'), D = pdfForm.elements;
-  const PDF_STATUS = [['all', 'All bookings'], ['upcoming', 'Upcoming'], ['over', 'To complete'], ['done', 'Completed'], ['cancelled', 'Cancelled']];
-  function pdfList(now) {
-    const list = J.select(bookings, D.status.value, now, '', D.days.value === 'all' ? null : J.lastDays(Number(D.days.value), now, D.by.value));
-    return list.sort((a, b) => J.startOf(a) - J.startOf(b));
+  const kindBoxes = [...pdfForm.querySelectorAll('[name=kind]')];
+  const pdfKinds = () => kindBoxes.filter(x => x.checked).map(x => x.value);
+  function pdfRange(now) {
+    const v = D.days.value;
+    return v === 'all' ? null : v === 'range' ? { by: D.by.value, from: D.from.value, to: D.to.value } : J.lastDays(Number(v), now, D.by.value);
   }
+  const pdfList = now => J.pick(bookings, pdfKinds(), now, pdfRange(now));
   function syncPdf() {
-    $('pdfByWrap').hidden = D.days.value === 'all';
+    const kinds = pdfKinds(), v = D.days.value, noDates = v === 'range' && !D.from.value && !D.to.value;
+    $('pdfAll').checked = kinds.length === kindBoxes.length;
+    $('pdfAll').indeterminate = kinds.length > 0 && kinds.length < kindBoxes.length;
+    $('pdfByWrap').hidden = v === 'all'; $('pdfRange').hidden = v !== 'range';
     const n = pdfList(new Date()).length;
-    $('pdfCount').textContent = T(n ? plural(n, 'booking') + ' in the PDF' : 'No bookings match. Change the choices above.');
-    $('pdfOk').disabled = !n; $('pdfError').textContent = '';
+    $('pdfCount').textContent = T(!kinds.length ? 'Tick at least one kind of booking.' : noDates ? 'Choose a From or To date.' : n ? plural(n, 'booking') + ' in the PDF' : 'No bookings match. Change the choices above.');
+    $('pdfOk').disabled = !n || noDates; $('pdfError').textContent = '';
+  }
+  // Fetched as a file, because a picture that came from another address would block the PDF.
+  async function pdfLogo() {
+    try { return await createImageBitmap(await (await fetch(document.querySelector('.logo').src)).blob()); }
+    catch (e) { return null; }
   }
   function pdfRow(b, i, now) {
     const st = J.status(b, now), date = { day: 'numeric', month: 'short', year: 'numeric' }, left = J.remaining(b);
@@ -544,39 +554,49 @@
     ];
   }
   async function makePdf(list, now) {
-    const t = J.totals(list), pick = s => s.options[s.selectedIndex].textContent;
-    const summary = [[pick(D.status), pick(D.days) + (D.days.value === 'all' ? '' : ' (' + pick(D.by) + ')'), F('Made on {0}', day(now, { day: 'numeric', month: 'long', year: 'numeric' }) + ', ' + time(now))].join('  |  ')];
+    const t = J.totals(list), chosen = s => s.options[s.selectedIndex].textContent, r = pdfRange(now), names = kindBoxes.filter(x => x.checked).map(x => x.nextElementSibling.textContent);
+    const date = v => day(new Date(v + 'T00:00:00'), { day: 'numeric', month: 'short', year: 'numeric' });
+    const dates = !r ? chosen(D.days) : (r.from && r.to ? F('{0} to {1}', date(r.from), date(r.to)) : r.from ? F('From {0}', date(r.from)) : F('Up to {0}', date(r.to))) + ' (' + chosen(D.by) + ')';
+    const summary = [[names.length === kindBoxes.length ? T('All bookings') : names.join(', '), dates, F('Made on {0}', day(now, { day: 'numeric', month: 'long', year: 'numeric' }) + ', ' + time(now))].join('  |  ')];
     const money = [T(plural(list.length, 'booking'))];
     if (t.active) money.push(F('Total {0}', rupees(t.total)), F('Received {0}', rupees(t.received)), F('Still to collect {0}', rupees(t.due)));
     if (t.refunded) money.push(F('Refunded {0}', rupees(t.refunded)));
     if (t.toRefund) money.push(F('Refund still to give {0}', rupees(t.toRefund)));
     summary.push(money.join('  |  '));
     if (t.active && t.active < list.length) summary.push(T('Cancelled bookings are not counted in the total, received and to collect amounts.'));
-    const logo = document.querySelector('.logo');
-    try { await logo.decode(); } catch (e) { /* the PDF is made without it */ }
     const column = (name, width, right) => ({ name: T(name), width, right });
     return window.JalsoPdf.table({
-      title: T('Jalso Event bookings'), summary, logo: logo.naturalWidth ? logo : null,
+      title: T('Jalso Event bookings'), summary, logo: await pdfLogo(),
       columns: [column('No.', 24), column('Event', 94), column('Customer', 108), column('Cartoon', 108), column('Address', 140), column('Total', 56, true), column('Advance', 66, true), column('Remaining', 78, true), column('Helper', 50, true), column('Status', 70)],
       rows: list.map((b, i) => pdfRow(b, i, now)), pageLabel: (n, all) => F('Page {0} of {1}', n, all)
     });
   }
-  pdfForm.addEventListener('input', syncPdf);
+  pdfForm.addEventListener('input', e => {
+    if (e.target === $('pdfAll')) kindBoxes.forEach(x => { x.checked = $('pdfAll').checked; });
+    // A range usually means event dates; "last 7 days" usually means what was booked lately. Both can be changed.
+    if (e.target === D.days) D.by.value = D.days.value === 'range' ? 'eventDate' : 'bookingDate';
+    syncPdf();
+  });
+  ['from', 'to'].forEach(k => D[k].addEventListener('change', () => {
+    // If the dates are the wrong way round, move the other one to match.
+    if (D.from.value && D.to.value && D.from.value > D.to.value) D[k === 'from' ? 'to' : 'from'].value = D[k].value;
+    syncPdf();
+  }));
   $('pdfBtn').onclick = () => {
     pdfForm.reset();
-    options(D.status, PDF_STATUS); D.status.value = 'all';
+    kindBoxes.forEach(x => { x.checked = true; });
     syncPdf(); $('pdfDialog').showModal();
   };
   $('closePdf').onclick = () => $('pdfDialog').close();
   pdfForm.addEventListener('submit', async e => {
     e.preventDefault();
     const now = new Date(), list = pdfList(now);
-    if (!list.length) { syncPdf(); return; }
+    if (!list.length || (D.days.value === 'range' && !D.from.value && !D.to.value)) { syncPdf(); return; }
     $('pdfOk').disabled = true; $('pdfCount').textContent = T('Making the PDF');
     try {
       download('jalso-bookings-' + stamp() + '.pdf', 'application/pdf', await makePdf(list, now));
       $('pdfDialog').close(); toast('PDF ready');
-    } catch (err) { syncPdf(); $('pdfError').textContent = T('The PDF could not be made. Choose fewer bookings and try again.'); }
+    } catch (err) { syncPdf(); $('pdfError').textContent = T('The PDF could not be made. Try again.'); console.error(err); }
     finally { $('pdfOk').disabled = false; }
   });
   $('restoreBtn').onclick = () => $('restoreFile').click();

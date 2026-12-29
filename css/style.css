@@ -176,8 +176,17 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 #langForm legend{font-size:1.1rem;margin-bottom:6px}
 #langError{margin-top:12px}
 
+#pdfDialog{max-height:94dvh;overflow-y:auto}
 #pdfForm label{display:block;font-weight:600;margin-top:14px}
-#pdfForm select{margin-top:4px;font-weight:400}
+#pdfForm select,.two input{margin-top:4px;font-weight:400}
+#pdfForm fieldset{margin:18px 0 0}
+#pdfForm legend{font:600 1rem/1.5 Mukta,"Noto Sans Gujarati",sans-serif;margin:0}
+.ticks{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+#pdfForm .ticks label{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;font-weight:400;cursor:pointer}
+#pdfForm .ticks .tick-all{grid-column:1/-1;font-weight:600;border-bottom:1px solid var(--line)}
+.ticks input{width:20px;height:20px;min-height:0;margin:0;flex:none;accent-color:var(--maroon)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.two label{min-width:0}
 #pdfCount{margin-top:16px;font-weight:600}
 #pdfError:empty{display:none}
 
