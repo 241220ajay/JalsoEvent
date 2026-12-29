@@ -30,12 +30,24 @@ jobs:
         run: |
           gradle --no-daemon --console=plain assembleSampleDebug assembleLiveDebug
           cp app/build/outputs/apk/sample/debug/app-sample-debug.apk jalso-test.apk
+          cp app/build/outputs/apk/live/debug/app-live-debug.apk live-check.apk
           ls -l jalso-test.apk && sha256sum jalso-test.apk
+      - name: Practise the signed release with a throwaway key
+        working-directory: android
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/practice.keystore" -storepass practice -alias jalso -keyalg RSA -keysize 2048 -validity 1 -dname "CN=Practice"
+          SIGNING_FILE="$RUNNER_TEMP/practice.keystore" SIGNING_PASSWORD=practice gradle --no-daemon --console=plain assembleLiveRelease
+          "$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner" verify --print-certs app/build/outputs/apk/live/release/app-live-release.apk
       - uses: actions/upload-artifact@v7
         with:
           name: jalso-test-apk
           path: android/jalso-test.apk
           retention-days: 30
+      - uses: actions/upload-artifact@v7
+        with:
+          name: live-check
+          path: android/live-check.apk
+          retention-days: 1
 
   phone-test:
     needs: build
@@ -51,6 +63,9 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: jalso-test-apk
+      - uses: actions/download-artifact@v8
+        with:
+          name: live-check
       - name: Start a virtual phone
         run: |
           export ANDROID_AVD_HOME="$HOME/avd" && mkdir -p "$ANDROID_AVD_HOME"
@@ -63,7 +78,7 @@ jobs:
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat emulator.log; exit 1; }
       - name: Use the app like a person would
-        run: PATH="$ANDROID_HOME/platform-tools:$PATH" node android/check-on-phone.mjs jalso-test.apk
+        run: PATH="$ANDROID_HOME/platform-tools:$PATH" node android/check-on-phone.mjs jalso-test.apk live-check.apk
       - uses: actions/upload-artifact@v7
         if: always()
         with:
