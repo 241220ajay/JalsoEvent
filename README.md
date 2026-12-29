@@ -2,6 +2,18 @@
 
 Booking log for Jalso Event, Surat. It is a plain website with no build step, for staff only.
 
+## Get the app
+
+**Android:** [Download Jalso Event (APK)](https://github.com/241220ajay/JalsoEvent/releases/latest/download/jalso-event.apk)
+
+1. Open the link on the phone and download the file.
+2. Open the file. If Android asks, allow installs from this source, then tap **Install**.
+3. Open **Jalso Event** and sign in with your usual login.
+
+The link always gives the newest version. Install a new version over the old one. The app shows the live website, so most changes arrive without a new download.
+
+**iPhone:** open the live website in Safari, tap **Share**, then **Add to Home Screen**.
+
 ## Links
 
 | What | Link |
@@ -86,9 +98,15 @@ GitHub Pages publishes the `main` branch, folder `/ (root)`, at the live link ab
 `android/` holds a small app that shows the live website, saves its downloads and opens WhatsApp, calls and maps in their own apps. There are two versions:
 
 - **Jalso Test** carries its own copy of the website in test mode. It never touches live bookings.
-- **Jalso Event** opens the live website. It is not released yet: it needs a private signing key first.
+- **Jalso Event** opens the live website. This is the one people use.
 
-GitHub builds Jalso Test for every pull request that changes the website or the app, tries it on a virtual phone, and keeps the APK under **Actions → Android test app → jalso-test-apk**.
+GitHub builds Jalso Test for every pull request that changes the website or the app and tries both on a virtual phone. The test APK is under **Actions → Android test app → jalso-test-apk**.
+
+### Releasing the real app
+
+A change to `android/` that is merged into `main` releases a new version by itself. To release by hand, open **Actions → Release Android app → Run workflow**.
+
+It is signed with a private key kept in two repository secrets, `ANDROID_KEY_FILE` (the key file as base64) and `ANDROID_KEY_PASSWORD`. Keep a copy of both somewhere safe and private, never in this repository. If the key is lost, everyone has to uninstall the app before they can install a new version.
 
 ## Making a change
 

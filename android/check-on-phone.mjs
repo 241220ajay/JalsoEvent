@@ -29,11 +29,12 @@ sh('logcat -c');
 sh(`am start -W -n ${APP}/com.jalsoevent.bookings.MainActivity`);
 
 // Talk to the page inside the app.
-const page = await until('the page to open', async () => {
-  const pid = sh(`pidof ${APP}`).trim();
+const findPage = (app, start) => until('the page to open in ' + app, async () => {
+  const pid = sh(`pidof ${app}`).trim();
   adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${pid}`);
-  return (await (await fetch('http://127.0.0.1:9333/json')).json()).find(p => p.url.startsWith('https://jalso.test/'));
+  return (await (await fetch('http://127.0.0.1:9333/json')).json()).find(p => p.url.startsWith(start));
 }, 80);
+const page = await findPage(APP, 'https://jalso.test/');
 const ws = new WebSocket(page.webSocketDebuggerUrl.replace(/ws:\/\/[^/]*/, 'ws://127.0.0.1:9333'));
 await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
 let id = 0;
@@ -118,4 +119,18 @@ await leaves(`document.querySelector('.booking a[href^="tel:"]').click()`, 'andr
 assert.deepEqual(problems, []);
 assert.equal(sh(`logcat -d -b crash | grep -c ${APP} || true`).trim(), '0');
 shot('5-end'); step('no crashes or page errors');
+ws.close();
+
+// The real app: only look at the public sign-in page. Nothing is typed and nobody signs in.
+if (process.argv[3]) {
+  const LIVE = 'com.jalsoevent.bookings', SITE = 'https://241220ajay.github.io/JalsoEvent/';
+  adb('install', '-r', process.argv[3]);
+  sh(`am force-stop ${APP}`);
+  sh(`am start -W -n ${LIVE}/.MainActivity`);
+  const real = new WebSocket((await findPage(LIVE, SITE)).webSocketDebuggerUrl.replace(/ws:\/\/[^/]*/, 'ws://127.0.0.1:9333'));
+  await new Promise((ok, no) => { real.onopen = ok; real.onerror = no; });
+  const look = code => new Promise(ok => { real.onmessage = m => ok(JSON.parse(m.data).result?.result?.value); real.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: code, returnByValue: true } })); });
+  await until('the live sign-in page', () => look(`!document.getElementById('loginPage').hidden && document.getElementById('testBar').hidden && window.JALSO_FIREBASE.projectId === 'jalso-event' && document.querySelector('#loginPage img').naturalWidth > 0`));
+  shot('6-live'); step('the real app opens the live sign-in page');
+}
 process.exit(0);
