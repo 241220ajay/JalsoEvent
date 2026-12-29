@@ -132,6 +132,13 @@ test('backup restores good bookings and rejects bad ones', () => {
   assert.equal(J.fromBackup({ id: 'x' }), null);
   assert.equal(J.fromBackup(null), null);
 });
+test('totals count cancelled bookings only as refunds', () => {
+  const t = J.totals([make(), make({ remainingMethod: 'Cash' }), make({ cancelled: true, refundAmount: 500 }), make({ cancelled: true, refundAmount: 700, refundMethod: 'UPI' })]);
+  assert.deepEqual(t, { active: 2, total: 10000, received: 7000, due: 3000, refunded: 700, toRefund: 500 });
+});
+test('last 7 days includes today and the six days before', () => {
+  assert.deepEqual(J.lastDays(7, new Date('2027-01-03T10:00:00'), 'bookingDate'), { by: 'bookingDate', from: '2026-12-28', to: '2027-01-03' });
+});
 test('CSV escapes commas and formulas', () => {
   const csv = J.toCSV([make({ name: '=1+1', building: 'A, "B"' })], now);
   assert.ok(csv.includes("'=1+1") && csv.includes('"A, ""B"""'));

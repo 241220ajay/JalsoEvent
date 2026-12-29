@@ -176,6 +176,11 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 #langForm legend{font-size:1.1rem;margin-bottom:6px}
 #langError{margin-top:12px}
 
+#pdfForm label{display:block;font-weight:600;margin-top:14px}
+#pdfForm select{margin-top:4px;font-weight:400}
+#pdfCount{margin-top:16px;font-weight:600}
+#pdfError:empty{display:none}
+
 .testbar{background:var(--gold);padding:8px 20px;text-align:center;font-weight:600}
 .loading{padding:80px 20px;text-align:center;color:var(--muted)}
 .login-page{padding:40px 20px 60px;min-height:80vh}

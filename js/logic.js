@@ -270,6 +270,18 @@
   }
   const whatsappLink = (b, contact, lang) => sendLink(b.mobile, whatsappText(b, contact, lang));
 
+  // Money in a list of bookings. Cancelled ones count only as refunds.
+  function totals(list) {
+    const active = list.filter(b => !b.cancelled), off = list.filter(b => b.cancelled), sum = (l, f) => l.reduce((t, b) => t + f(b), 0);
+    return { active: active.length, total: sum(active, b => b.total), received: sum(active, paid), due: sum(active, due),
+      refunded: sum(off, b => (b.refundMethod ? b.refundAmount : 0)), toRefund: sum(off, b => (b.refundMethod ? 0 : b.refundAmount || 0)) };
+  }
+
+  // The last so many days, today included.
+  function lastDays(n, now, by) {
+    return { by, from: dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n + 1)), to: dateKey(now) };
+  }
+
   function toCSV(list, now) {
     const label = { upcoming: 'Upcoming', live: 'Happening now', over: 'To complete', done: 'Completed', cancelled: 'Cancelled' };
     const rows = [['Booking date', 'Event date', 'Event time', 'Part of day', 'Duration (hours)', 'Event type', 'Cartoon', 'Building', 'Area', 'Nearby', 'City', 'State', 'Pincode', 'Customer', 'Mobile', 'Other mobile',
@@ -284,6 +296,6 @@
     return '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n');
   }
 
-  const api = { setCartoons, allCartoons, findCartoon, periodOf, EVENT_TYPES, METHODS, FILTERS, PERIODS, eventDay, afterMidnight, ADDRESS, addressText, dateKey, startOf, endOf, mobileProblem, CONTACT, phoneList, showPhone, instagramLink, cartoonList, checkContact, contactText, sendLink, messageKind, whatsappText, whatsappLink, remaining, paid, due, status, select, costumeNames, cleanMobile, validate, fromBackup, toCSV };
+  const api = { setCartoons, allCartoons, findCartoon, periodOf, EVENT_TYPES, METHODS, FILTERS, PERIODS, eventDay, afterMidnight, ADDRESS, addressText, dateKey, startOf, endOf, mobileProblem, CONTACT, phoneList, showPhone, instagramLink, cartoonList, checkContact, contactText, sendLink, messageKind, whatsappText, whatsappLink, remaining, paid, due, status, select, costumeNames, cleanMobile, validate, fromBackup, totals, lastDays, toCSV };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Jalso = api;
 })(this);

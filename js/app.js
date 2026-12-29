@@ -512,6 +512,73 @@
   const stamp = () => J.dateKey(new Date());
   $('backupBtn').onclick = () => download('jalso-backup-' + stamp() + '.json', 'application/json', JSON.stringify({ app: 'jalso-event', version: 1, bookings }, null, 2));
   $('csvBtn').onclick = () => download('jalso-bookings-' + stamp() + '.csv', 'text/csv;charset=utf-8', J.toCSV(J.select(bookings, 'all', new Date()), new Date()));
+  /* PDF: the user picks which bookings and which dates. */
+  const pdfForm = $('pdfForm'), D = pdfForm.elements;
+  const PDF_STATUS = [['all', 'All bookings'], ['upcoming', 'Upcoming'], ['over', 'To complete'], ['done', 'Completed'], ['cancelled', 'Cancelled']];
+  function pdfList(now) {
+    const list = J.select(bookings, D.status.value, now, '', D.days.value === 'all' ? null : J.lastDays(Number(D.days.value), now, D.by.value));
+    return list.sort((a, b) => J.startOf(a) - J.startOf(b));
+  }
+  function syncPdf() {
+    $('pdfByWrap').hidden = D.days.value === 'all';
+    const n = pdfList(new Date()).length;
+    $('pdfCount').textContent = T(n ? plural(n, 'booking') + ' in the PDF' : 'No bookings match. Change the choices above.');
+    $('pdfOk').disabled = !n; $('pdfError').textContent = '';
+  }
+  function pdfRow(b, i, now) {
+    const st = J.status(b, now), date = { day: 'numeric', month: 'short', year: 'numeric' }, left = J.remaining(b);
+    const money = b.cancelled
+      ? [{ text: J.paid(b) > 0 ? T(!b.refundAmount ? 'No refund' : b.refundMethod ? 'Refunded by ' + b.refundMethod : 'Refund to give') : '-' }].concat(b.refundAmount ? [{ text: rupees(b.refundAmount), bold: true }] : [])
+      : [{ text: rupees(left), bold: J.due(b) > 0 }].concat(left > 0 ? [{ text: b.remainingMethod ? F('Paid, {0}', T(b.remainingMethod)) : T('Not paid'), muted: true }] : []);
+    return [
+      [{ text: String(i + 1), muted: true }],
+      [{ text: day(J.eventDay(b), date), bold: true }, { text: time(J.startOf(b)) + ', ' + T(plural(b.duration, 'hour')) }].concat(J.afterMidnight(b) ? [{ text: F('After midnight, {0}', day(J.startOf(b), { day: 'numeric', month: 'short' })), muted: true }] : [], { text: F('Booked {0}', day(new Date(b.bookingDate + 'T00:00:00'), date)), muted: true }),
+      [{ text: b.name, bold: true }, { text: phone(b.mobile) }].concat(b.otherMobile ? [{ text: phone(b.otherMobile) }] : []),
+      [{ text: J.costumeNames(b, lang), bold: true }, { text: T(b.eventType) }],
+      [{ text: J.addressText(b, false, lang) }],
+      [{ text: rupees(b.total) }],
+      [{ text: rupees(b.advance) }].concat(b.advance ? [{ text: T(b.advanceMethod), muted: true }] : []),
+      money,
+      [{ text: b.helper ? rupees(b.helperCharge) : '-' }],
+      [{ text: T(TAGS[st]) }]
+    ];
+  }
+  async function makePdf(list, now) {
+    const t = J.totals(list), pick = s => s.options[s.selectedIndex].textContent;
+    const summary = [[pick(D.status), pick(D.days) + (D.days.value === 'all' ? '' : ' (' + pick(D.by) + ')'), F('Made on {0}', day(now, { day: 'numeric', month: 'long', year: 'numeric' }) + ', ' + time(now))].join('  |  ')];
+    const money = [T(plural(list.length, 'booking'))];
+    if (t.active) money.push(F('Total {0}', rupees(t.total)), F('Received {0}', rupees(t.received)), F('Still to collect {0}', rupees(t.due)));
+    if (t.refunded) money.push(F('Refunded {0}', rupees(t.refunded)));
+    if (t.toRefund) money.push(F('Refund still to give {0}', rupees(t.toRefund)));
+    summary.push(money.join('  |  '));
+    if (t.active && t.active < list.length) summary.push(T('Cancelled bookings are not counted in the total, received and to collect amounts.'));
+    const logo = document.querySelector('.logo');
+    try { await logo.decode(); } catch (e) { /* the PDF is made without it */ }
+    const column = (name, width, right) => ({ name: T(name), width, right });
+    return window.JalsoPdf.table({
+      title: T('Jalso Event bookings'), summary, logo: logo.naturalWidth ? logo : null,
+      columns: [column('No.', 24), column('Event', 94), column('Customer', 108), column('Cartoon', 108), column('Address', 140), column('Total', 56, true), column('Advance', 66, true), column('Remaining', 78, true), column('Helper', 50, true), column('Status', 70)],
+      rows: list.map((b, i) => pdfRow(b, i, now)), pageLabel: (n, all) => F('Page {0} of {1}', n, all)
+    });
+  }
+  pdfForm.addEventListener('input', syncPdf);
+  $('pdfBtn').onclick = () => {
+    pdfForm.reset();
+    options(D.status, PDF_STATUS); D.status.value = 'all';
+    syncPdf(); $('pdfDialog').showModal();
+  };
+  $('closePdf').onclick = () => $('pdfDialog').close();
+  pdfForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    const now = new Date(), list = pdfList(now);
+    if (!list.length) { syncPdf(); return; }
+    $('pdfOk').disabled = true; $('pdfCount').textContent = T('Making the PDF');
+    try {
+      download('jalso-bookings-' + stamp() + '.pdf', 'application/pdf', await makePdf(list, now));
+      $('pdfDialog').close(); toast('PDF ready');
+    } catch (err) { syncPdf(); $('pdfError').textContent = T('The PDF could not be made. Choose fewer bookings and try again.'); }
+    finally { $('pdfOk').disabled = false; }
+  });
   $('restoreBtn').onclick = () => $('restoreFile').click();
   $('restoreFile').onchange = async e => {
     const file = e.target.files[0]; e.target.value = '';

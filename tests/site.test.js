@@ -25,6 +25,9 @@ test('the live site is connected to the shared database', () => {
   const window = {};
   new Function('window', read('js/config.js'))(window);
   assert.equal(window.JALSO_FIREBASE && window.JALSO_FIREBASE.projectId, 'jalso-event');
+  const at = hostname => { const w = { location: { hostname } }; new Function('window', read('js/config.js'))(w); return !!w.JALSO_FIREBASE; };
+  assert.ok(at('241220ajay.github.io') && at('jalsoevent.in') && at('localhost'), 'real addresses use the live database');
+  assert.ok(!at('raw.githack.com') && !at('jalso.test'), 'test copies do not');
 });
 test('no customer data or private email is in the repository', () => {
   assert.deepEqual(list().filter(f => /jalso-(backup|bookings)-|serviceAccount|\.env$/i.test(f)), []);
