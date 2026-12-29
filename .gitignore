@@ -1,3 +1,9 @@
 jalso-backup-*.json
 jalso-bookings-*.csv
 .DS_Store
+jalso-bookings-*.pdf
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk

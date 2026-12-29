@@ -85,6 +85,7 @@
   <div class="foot-btns">
     <button class="btn plain" id="backupBtn" type="button">Download backup</button>
     <button class="btn plain" id="restoreBtn" type="button">Restore backup</button>
+    <button class="btn plain" id="pdfBtn" type="button">Download PDF</button>
     <button class="btn plain" id="csvBtn" type="button">Download for Excel</button>
     <input type="file" id="restoreFile" accept=".json,application/json" hidden>
   </div>
@@ -257,6 +258,29 @@
   </form>
 </dialog>
 
+<dialog id="pdfDialog" class="ask" aria-labelledby="pdfTitle">
+  <form id="pdfForm">
+    <h2 id="pdfTitle">Download PDF</h2>
+    <p class="muted">A table of your bookings to read or print. To restore bookings later, also use Download backup.</p>
+    <fieldset>
+      <legend>Which bookings</legend>
+      <div class="ticks">
+        <label class="tick-all"><input type="checkbox" id="pdfAll"><span>Select all</span></label>
+        <label><input type="checkbox" name="kind" value="upcoming"><span>Upcoming</span></label>
+        <label><input type="checkbox" name="kind" value="over"><span>To complete</span></label>
+        <label><input type="checkbox" name="kind" value="done"><span>Completed</span></label>
+        <label><input type="checkbox" name="kind" value="cancelled"><span>Cancelled</span></label>
+      </div>
+    </fieldset>
+    <label>Which dates<select name="days"><option value="all">All dates</option><option value="range">Choose dates</option></select></label>
+    <div class="two" id="pdfRange" hidden><label>From<input type="date" name="from"></label><label>To<input type="date" name="to"></label></div>
+    <label id="pdfByWrap" hidden>Use the<select name="by"><option value="eventDate">Event date</option><option value="bookingDate">Booking date</option></select></label>
+    <p id="pdfCount" role="status"></p>
+    <p id="pdfError" class="err" role="alert"></p>
+    <div class="ask-btns"><button type="submit" class="btn red" id="pdfOk">Download PDF</button><button type="button" class="btn plain" id="closePdf">Go back</button></div>
+  </form>
+</dialog>
+
 <dialog id="viewer" class="viewer" aria-labelledby="viewerTitle">
   <div class="sheet-head"><h2 id="viewerTitle"></h2><button type="button" class="btn plain" id="closeViewer">Close</button></div>
   <img id="viewerImg" alt="Payment proof">
@@ -271,6 +295,7 @@
 
 <script src="js/i18n.js"></script>
 <script src="js/logic.js"></script>
+<script src="js/pdf.js"></script>
 <script src="js/config.js"></script>
 <script src="js/store.js"></script>
 <script src="js/app.js"></script>

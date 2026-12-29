@@ -132,6 +132,19 @@ test('backup restores good bookings and rejects bad ones', () => {
   assert.equal(J.fromBackup({ id: 'x' }), null);
   assert.equal(J.fromBackup(null), null);
 });
+test('totals count cancelled bookings only as refunds', () => {
+  const t = J.totals([make(), make({ remainingMethod: 'Cash' }), make({ cancelled: true, refundAmount: 500 }), make({ cancelled: true, refundAmount: 700, refundMethod: 'UPI' })]);
+  assert.deepEqual(t, { active: 2, total: 10000, received: 7000, due: 3000, refunded: 700, toRefund: 500 });
+});
+test('the PDF can hold any mix of kinds within a date range', () => {
+  const list = [make({ id: 'soon' }), make({ id: 'now', eventTime: '12:00' }), make({ id: 'over', eventDate: '2026-12-01' }), make({ id: 'done', eventDate: '2026-12-02', completed: true, remainingMethod: 'Cash' }), make({ id: 'off', cancelled: true, eventDate: '2026-12-30' })];
+  const get = (kinds, r) => J.pick(list, kinds, now, r).map(b => b.id);
+  assert.deepEqual(get(['upcoming', 'over', 'done', 'cancelled']), ['over', 'done', 'now', 'soon', 'off']);
+  assert.deepEqual(get(['done', 'cancelled']), ['done', 'off']);
+  assert.deepEqual(get(['upcoming']), ['now', 'soon']);
+  assert.deepEqual(get(['over', 'done', 'cancelled'], { by: 'eventDate', from: '2026-12-02', to: '2026-12-30' }), ['done', 'off']);
+  assert.deepEqual(get([]), []);
+});
 test('CSV escapes commas and formulas', () => {
   const csv = J.toCSV([make({ name: '=1+1', building: 'A, "B"' })], now);
   assert.ok(csv.includes("'=1+1") && csv.includes('"A, ""B"""'));

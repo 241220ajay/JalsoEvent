@@ -81,6 +81,15 @@ GitHub Pages publishes the `main` branch, folder `/ (root)`, at the live link ab
 - Run the tests: `node --test`
 - `js/vendor/firebase.js` is the official `firebase` npm package, version 13.5.1, bundled into one file.
 
+## Android app
+
+`android/` holds a small app that shows the live website, saves its downloads and opens WhatsApp, calls and maps in their own apps. There are two versions:
+
+- **Jalso Test** carries its own copy of the website in test mode. It never touches live bookings.
+- **Jalso Event** opens the live website. It is not released yet: it needs a private signing key first.
+
+GitHub builds Jalso Test for every pull request that changes the website or the app, tries it on a virtual phone, and keeps the APK under **Actions → Android test app → jalso-test-apk**.
+
 ## Making a change
 
 1. Work on a new branch and open a pull request into `main`.

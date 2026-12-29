@@ -1,0 +1,72 @@
+name: Android test app
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml', 'index.html', 'css/**', 'js/**', 'images/**', 'fonts/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # This repository has long (SHA-256) commit IDs, so fetch by name instead of by ID.
+          ref: ${{ github.ref }}
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: 8.11.1
+      - name: Build the test app, and check the live app compiles
+        working-directory: android
+        run: |
+          gradle --no-daemon --console=plain assembleSampleDebug assembleLiveDebug
+          cp app/build/outputs/apk/sample/debug/app-sample-debug.apk jalso-test.apk
+          ls -l jalso-test.apk && sha256sum jalso-test.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: jalso-test-apk
+          path: android/jalso-test.apk
+          retention-days: 30
+
+  phone-test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v8
+        with:
+          name: jalso-test-apk
+      - name: Start a virtual phone
+        run: |
+          export ANDROID_AVD_HOME="$HOME/avd" && mkdir -p "$ANDROID_AVD_HOME"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
+          IMAGE='system-images;android-34;google_apis;x86_64'
+          (yes || true) | "$SDK/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          echo no | "$SDK/avdmanager" create avd -n phone -k "$IMAGE" -d pixel_5
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat emulator.log; exit 1; }
+      - name: Use the app like a person would
+        run: PATH="$ANDROID_HOME/platform-tools:$PATH" node android/check-on-phone.mjs jalso-test.apk
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: phone-screens
+          path: phone-*.png
+          retention-days: 7
