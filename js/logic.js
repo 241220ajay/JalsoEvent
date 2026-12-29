@@ -283,11 +283,6 @@
     return list.filter(b => kinds.includes(kind(b)) && inRange(b, range)).sort((a, b) => startOf(a) - startOf(b));
   }
 
-  // The last so many days, today included.
-  function lastDays(n, now, by) {
-    return { by, from: dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n + 1)), to: dateKey(now) };
-  }
-
   function toCSV(list, now) {
     const label = { upcoming: 'Upcoming', live: 'Happening now', over: 'To complete', done: 'Completed', cancelled: 'Cancelled' };
     const rows = [['Booking date', 'Event date', 'Event time', 'Part of day', 'Duration (hours)', 'Event type', 'Cartoon', 'Building', 'Area', 'Nearby', 'City', 'State', 'Pincode', 'Customer', 'Mobile', 'Other mobile',
@@ -302,6 +297,6 @@
     return '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n');
   }
 
-  const api = { setCartoons, allCartoons, findCartoon, periodOf, EVENT_TYPES, METHODS, FILTERS, PERIODS, eventDay, afterMidnight, ADDRESS, addressText, dateKey, startOf, endOf, mobileProblem, CONTACT, phoneList, showPhone, instagramLink, cartoonList, checkContact, contactText, sendLink, messageKind, whatsappText, whatsappLink, remaining, paid, due, status, select, costumeNames, cleanMobile, validate, fromBackup, totals, pick, lastDays, toCSV };
+  const api = { setCartoons, allCartoons, findCartoon, periodOf, EVENT_TYPES, METHODS, FILTERS, PERIODS, eventDay, afterMidnight, ADDRESS, addressText, dateKey, startOf, endOf, mobileProblem, CONTACT, phoneList, showPhone, instagramLink, cartoonList, checkContact, contactText, sendLink, messageKind, whatsappText, whatsappLink, remaining, paid, due, status, select, costumeNames, cleanMobile, validate, fromBackup, totals, pick, toCSV };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Jalso = api;
 })(this);

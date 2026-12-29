@@ -272,9 +272,9 @@
         <label><input type="checkbox" name="kind" value="cancelled"><span>Cancelled</span></label>
       </div>
     </fieldset>
-    <label>Which dates<select name="days"><option value="all">All dates</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="range">Choose dates</option></select></label>
+    <label>Which dates<select name="days"><option value="all">All dates</option><option value="range">Choose dates</option></select></label>
     <div class="two" id="pdfRange" hidden><label>From<input type="date" name="from"></label><label>To<input type="date" name="to"></label></div>
-    <label id="pdfByWrap" hidden>Use the<select name="by"><option value="bookingDate">Booking date</option><option value="eventDate">Event date</option></select></label>
+    <label id="pdfByWrap" hidden>Use the<select name="by"><option value="eventDate">Event date</option><option value="bookingDate">Booking date</option></select></label>
     <p id="pdfCount" role="status"></p>
     <p id="pdfError" class="err" role="alert"></p>
     <div class="ask-btns"><button type="submit" class="btn red" id="pdfOk">Download PDF</button><button type="button" class="btn plain" id="closePdf">Go back</button></div>

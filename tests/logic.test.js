@@ -145,9 +145,6 @@ test('the PDF can hold any mix of kinds within a date range', () => {
   assert.deepEqual(get(['over', 'done', 'cancelled'], { by: 'eventDate', from: '2026-12-02', to: '2026-12-30' }), ['done', 'off']);
   assert.deepEqual(get([]), []);
 });
-test('last 7 days includes today and the six days before', () => {
-  assert.deepEqual(J.lastDays(7, new Date('2027-01-03T10:00:00'), 'bookingDate'), { by: 'bookingDate', from: '2026-12-28', to: '2027-01-03' });
-});
 test('CSV escapes commas and formulas', () => {
   const csv = J.toCSV([make({ name: '=1+1', building: 'A, "B"' })], now);
   assert.ok(csv.includes("'=1+1") && csv.includes('"A, ""B"""'));

@@ -516,11 +516,8 @@
   const pdfForm = $('pdfForm'), D = pdfForm.elements;
   const kindBoxes = [...pdfForm.querySelectorAll('[name=kind]')];
   const pdfKinds = () => kindBoxes.filter(x => x.checked).map(x => x.value);
-  function pdfRange(now) {
-    const v = D.days.value;
-    return v === 'all' ? null : v === 'range' ? { by: D.by.value, from: D.from.value, to: D.to.value } : J.lastDays(Number(v), now, D.by.value);
-  }
-  const pdfList = now => J.pick(bookings, pdfKinds(), now, pdfRange(now));
+  const pdfRange = () => (D.days.value === 'range' ? { by: D.by.value, from: D.from.value, to: D.to.value } : null);
+  const pdfList = now => J.pick(bookings, pdfKinds(), now, pdfRange());
   function syncPdf() {
     const kinds = pdfKinds(), v = D.days.value, noDates = v === 'range' && !D.from.value && !D.to.value;
     $('pdfAll').checked = kinds.length === kindBoxes.length;
@@ -554,7 +551,7 @@
     ];
   }
   async function makePdf(list, now) {
-    const t = J.totals(list), chosen = s => s.options[s.selectedIndex].textContent, r = pdfRange(now), names = kindBoxes.filter(x => x.checked).map(x => x.nextElementSibling.textContent);
+    const t = J.totals(list), chosen = s => s.options[s.selectedIndex].textContent, r = pdfRange(), names = kindBoxes.filter(x => x.checked).map(x => x.nextElementSibling.textContent);
     const date = v => day(new Date(v + 'T00:00:00'), { day: 'numeric', month: 'short', year: 'numeric' });
     const dates = !r ? chosen(D.days) : (r.from && r.to ? F('{0} to {1}', date(r.from), date(r.to)) : r.from ? F('From {0}', date(r.from)) : F('Up to {0}', date(r.to))) + ' (' + chosen(D.by) + ')';
     const summary = [[names.length === kindBoxes.length ? T('All bookings') : names.join(', '), dates, F('Made on {0}', day(now, { day: 'numeric', month: 'long', year: 'numeric' }) + ', ' + time(now))].join('  |  ')];
@@ -573,8 +570,6 @@
   }
   pdfForm.addEventListener('input', e => {
     if (e.target === $('pdfAll')) kindBoxes.forEach(x => { x.checked = $('pdfAll').checked; });
-    // A range usually means event dates; "last 7 days" usually means what was booked lately. Both can be changed.
-    if (e.target === D.days) D.by.value = D.days.value === 'range' ? 'eventDate' : 'bookingDate';
     syncPdf();
   });
   ['from', 'to'].forEach(k => D[k].addEventListener('change', () => {
